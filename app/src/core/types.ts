@@ -17,6 +17,7 @@ export type ComponentType =
   | 'cover_card'
   | 'toc_card'
   | 'author_card'
+  | 'interaction_card'
   | 'code_block'
   | 'table';
 

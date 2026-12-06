@@ -18,6 +18,8 @@ import { TableComponent } from '../typesetter/Table';
 import { CoverCard } from '../typesetter/CoverCard';
 import { TocCard } from '../typesetter/TocCard';
 import { AuthorCard } from '../typesetter/AuthorCard';
+import { InteractionCard } from '../typesetter/InteractionCard';
+import { isLocalOssDevelopment } from '../../services/localDevelopment';
 import { DEFAULT_THEME } from '../../core/theme';
 import type { Theme } from '../../core/theme';
 import { DEFAULT_LAYOUT_STYLE, DEFAULT_IMAGE_STYLE } from '../../core/style';
@@ -101,6 +103,8 @@ export const Preview: React.FC<PreviewProps> = ({
         return <TocCard key={comp.id} title={comp.metadata?.title} items={comp.metadata?.items || []} theme={theme} layoutStyle={layoutStyle} componentStyle={componentStyle} />;
       case 'author_card':
         return <AuthorCard key={comp.id} name={comp.metadata?.name} avatar={comp.metadata?.avatar} content={comp.content} cta={comp.metadata?.cta} theme={theme} layoutStyle={layoutStyle} componentStyle={componentStyle} />;
+      case 'interaction_card':
+        return <InteractionCard key={comp.id} card={comp.content} theme={theme} layoutStyle={layoutStyle} interactive={isLocalOssDevelopment()} />;
       default:
         return null;
     }

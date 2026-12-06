@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {UiSkinControl} from './UiSkinControl';
 import {ApiConnectionTest} from '../ui/ApiConnectionTest';
 import {accountsEnabled} from '../../services/releaseScope';
+import {isLocalOssDevelopment} from '../../services/localDevelopment';
 import {readPersonalAI} from '../../services/personalAISettings';
 import {loadImageGenerationSettings,saveImageGenerationSettings} from '../../services/imageGeneration';
 import {
@@ -15,6 +16,7 @@ import {
 import type { UploadMode } from '../../services/imageUpload';
 
 export function WorkbenchSettings({onClose,children}:{onClose:()=>void;children?:ReactNode}) {
+  const showImageTools=isLocalOssDevelopment();
   const dialog=useRef<HTMLDialogElement>(null);
   const [error,setError]=useState('');
   useEffect(()=>{
@@ -43,7 +45,7 @@ export function WorkbenchSettings({onClose,children}:{onClose:()=>void;children?
       localStorage.setItem('openai_api_key', apiKey.trim());
       localStorage.setItem('openai_api_base', apiBaseUrl);
       localStorage.setItem('openai_model', apiModel);
-      saveImageGenerationSettings(imageApi);
+      if(showImageTools)saveImageGenerationSettings(imageApi);
 
       saveUploadMode(uploadMode);
       saveR2Config({
@@ -135,14 +137,14 @@ export function WorkbenchSettings({onClose,children}:{onClose:()=>void;children?
             />
           </div>
           <ApiConnectionTest apiKey={apiKey} baseUrl={apiBaseUrl} model={apiModel}/>
-          <details className="space-y-3 rounded-lg border border-gray-200 p-3 text-sm text-gray-700">
+          {showImageTools && <details className="space-y-3 rounded-lg border border-gray-200 p-3 text-sm text-gray-700">
             <summary className="cursor-pointer font-medium">生图 API</summary>
             <p>供 AI 封面和正文插图共用。首版支持 OpenAI Images 兼容接口，支持跨域。</p>
             <label className="flex items-center gap-2"><input type="checkbox" checked={imageApi.reuseTextApi} onChange={e=>setImageApi({...imageApi,reuseTextApi:e.target.checked})}/>复用文字 API Key</label>
             {!imageApi.reuseTextApi&&<label className="block">生图 API Key<input type="password" autoComplete="off" className="mt-1 w-full rounded border border-gray-300 p-2" value={imageApi.apiKey} onChange={e=>setImageApi({...imageApi,apiKey:e.target.value})}/></label>}
             <label className="block">生图接口地址<input type="url" className="mt-1 w-full rounded border border-gray-300 p-2" value={imageApi.baseUrl} onChange={e=>setImageApi({...imageApi,baseUrl:e.target.value})} placeholder={imageApi.reuseTextApi?'留空则沿用文字接口地址':'https://api.openai.com/v1'}/></label>
             <label className="block">生图模型<input className="mt-1 w-full rounded border border-gray-300 p-2" value={imageApi.model} onChange={e=>setImageApi({...imageApi,model:e.target.value})} placeholder="填写服务商支持的生图模型"/></label>
-          </details>
+          </details>}
         </div>
       )}
 

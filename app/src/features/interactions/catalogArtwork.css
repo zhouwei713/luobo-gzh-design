@@ -1,0 +1,28 @@
+.crayon-catalog-work .work { min-width: 0; }
+.crayon-catalog-work .plate,
+.crayon-catalog-work .pad,
+.crayon-catalog-work .scroll-art,
+.crayon-catalog-work .folded,
+.crayon-catalog-work .longfold,
+.crayon-catalog-work .extra-sheet { width: 100%; max-width: 540px; margin: 0 auto; position: relative; }
+.crayon-catalog-work .work svg { vertical-align: top; }
+.crayon-catalog-work .work svg [pointer-events="visiblePainted"] { cursor: pointer; }
+.crayon-catalog-work .work svg text { user-select: none; }
+.crayon-catalog-work .pad { touch-action: pan-y; user-select: none; -webkit-touch-callout: none; }
+.crayon-catalog-work .pad.hold { cursor: pointer; }
+.crayon-catalog-work .pad.drag { cursor: ew-resize; }
+.crayon-catalog-work .split-mark { position: absolute; inset: 6% auto 14% 50%; width: 3px; background: var(--interaction-accent); pointer-events: none; }
+.crayon-catalog-work .play-tools,
+.crayon-catalog-work .gesture-line { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.crayon-catalog-work .gesture-line input { width: min(195px, 65%); accent-color: var(--interaction-accent); }
+.crayon-catalog-work .feedback { font-size: 13px; }
+.crayon-catalog-work .mini,
+.crayon-catalog-work .action { padding: 3px 9px; border-radius: 5px; border: 1px solid currentColor; font-size: 13px; cursor: pointer; }
+.crayon-catalog-work .action:disabled { opacity: .5; cursor: default; }
+.crayon-catalog-work .strip { display: flex; max-width: 540px; margin: 0 auto; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+.crayon-catalog-work .slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
+.crayon-catalog-work .folded,
+.crayon-catalog-work .normal-after { text-align: center; }
+.crayon-catalog-work .normal-after { margin: 7px 0 0; font-size: 13px; }
+.crayon-catalog-work .extra-sheet { padding: 10px; }
+.crayon-catalog-work [hidden] { display: none !important; }

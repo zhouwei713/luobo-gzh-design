@@ -4,6 +4,7 @@ import type { Theme } from './theme';
 import type { LayoutStyle } from './style';
 import type { EmphasisConfig } from './emphasis';
 import {sanitizeArticleHtml,safeImageUrl} from './safeHtml.ts';
+import { parseInteractionCard } from './interactionCards.ts';
 
 const md = new MarkdownIt({
   html: true,
@@ -590,6 +591,14 @@ export const parseMarkdownToJSON = (
     }
 
     if (token.type === 'fence' || token.type === 'code_block') {
+      if (token.type === 'fence' && token.info.trim() === 'wechat-interaction') {
+        const card = parseInteractionCard(token.content);
+        if (card) {
+          components.push({ id: Math.random().toString(36).substring(7), type: 'interaction_card', content: card });
+          i++;
+          continue;
+        }
+      }
       components.push({
         id: Math.random().toString(36).substring(7),
         type: 'code_block',

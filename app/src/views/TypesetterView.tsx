@@ -48,6 +48,7 @@ import { api as discoveryApi } from '../features/discovery/api';
 import {accountsEnabled,phaseTwoEnabled} from '../services/releaseScope';
 import { HeaderMenu } from '../components/ui/HeaderMenu';
 import { InputPromptModal } from '../components/ui/InputPromptModal';
+import { InteractionGallery } from '../components/ui/InteractionGallery';
 import { ToastStack, type ToastItem, type ToastTone } from '../components/ui/ToastStack';
 import { TypographyControl } from '../components/ui/TypographyControl';
 import { ComponentStyleControl } from '../components/ui/ComponentStyleControl';
@@ -101,6 +102,7 @@ import {
   savePreset,
 } from '../services/authService';
 import type { Preset, User } from '../services/authService';
+import { isLocalOssDevelopment } from '../services/localDevelopment';
 import {
   createIllustrationJob,
   getIllustrationJob,
@@ -214,6 +216,7 @@ const FORMAT_CUSTOM_NOTE_STORAGE_KEY = 'ai_format_custom_note';
 function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;accountOwner:string;topicDraft:TopicDraft|null}) {
   const {confirm,confirmation}=useWorkspaceConfirmation();
   const isOnlineMode = import.meta.env.VITE_APP_MODE === 'online';
+  const showImageTools = isLocalOssDevelopment();
   const isRealAuth = usesRealAuth();
   const [localDiscoveryDebug, setLocalDiscoveryDebug] = useState(false);
   const showDevIdentity = shouldShowDevIdentitySwitcher() || localDiscoveryDebug;
@@ -286,6 +289,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
   const [xThreadExport, setXThreadExport] = useState<XThreadExport | null>(null);
   const [xArticleExport, setXArticleExport] = useState<XArticleExport | null>(null);
   const [imageExportEntry,setImageExportEntry]=useState<'export'|'cover'|null>(null);
+  const [showInteractionGallery, setShowInteractionGallery] = useState(false);
   const [showFeishuSidebar, setShowFeishuSidebar] = useState(false);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -444,6 +448,26 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
     setUndoSnapshot(snapshot);
     saveUndoSnapshot(snapshot,draftOwner);
     setMarkdown(nextMarkdown);
+  };
+
+  const insertInteractionCard = (block: string) => {
+    const source = latestMarkdown.current;
+    const editor = editorRef.current;
+    const cursor = editor
+      ? (editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd)
+      : source.length;
+    const before = source.slice(0, cursor);
+    const after = source.slice(cursor);
+    const prefix = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+    const suffix = after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+    replaceMarkdownWithUndo(before + prefix + block + suffix + after, '插入互动卡片');
+    setShowInteractionGallery(false);
+    setPreviewTab('wechat');
+    requestAnimationFrame(() => {
+      const position = before.length + prefix.length + block.length + 1;
+      editor?.focus();
+      editor?.setSelectionRange(position, position);
+    });
   };
 
   const handleUndoReplace = () => {
@@ -1257,15 +1281,20 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
             setUndoSnapshot(snapshot);
             setMarkdown(text);
           }}/>}
-          <button className="wb-image-action flex items-center whitespace-nowrap" data-action="image-export" onClick={() => setImageExportEntry('export')}>
-            <ImageDown className="mr-1.5 h-4 w-4" />导出图片
-          </button>
-          <button type="button" data-action="ai-cover" className="wb-image-action flex items-center whitespace-nowrap" onClick={()=>setImageExportEntry('cover')}>
-            <ImagePlus className="mr-1.5 h-4 w-4"/>AI 封面
-          </button>
-          <button type="button" data-action="ai-illustration" className="wb-image-action flex items-center whitespace-nowrap" disabled={isPlanningIllustration} onClick={()=>void handleIllustrationPlan()}>
-            <ImagePlus className="mr-1.5 h-4 w-4"/>{isPlanningIllustration?'分析配图中…':'AI 配图'}
-          </button>
+          {showImageTools && <>
+            <button type="button" className="wb-image-action flex items-center whitespace-nowrap" onClick={() => setShowInteractionGallery(true)}>
+              <BookOpen className="mr-1.5 h-4 w-4" />互动卡片
+            </button>
+            <button className="wb-image-action flex items-center whitespace-nowrap" data-action="image-export" onClick={() => setImageExportEntry('export')}>
+              <ImageDown className="mr-1.5 h-4 w-4" />导出图片
+            </button>
+            <button type="button" data-action="ai-cover" className="wb-image-action flex items-center whitespace-nowrap" onClick={()=>setImageExportEntry('cover')}>
+              <ImagePlus className="mr-1.5 h-4 w-4"/>AI 封面
+            </button>
+            <button type="button" data-action="ai-illustration" className="wb-image-action flex items-center whitespace-nowrap" disabled={isPlanningIllustration} onClick={()=>void handleIllustrationPlan()}>
+              <ImagePlus className="mr-1.5 h-4 w-4"/>{isPlanningIllustration?'分析配图中…':'AI 配图'}
+            </button>
+          </>}
           <HeaderMenu
             label="AI 工具"
             icon={<Wand2 className="mr-1.5 h-4 w-4" />}
@@ -1278,13 +1307,13 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
                 disabled: isTypesetting,
                 onSelect: () => void handleAITypeset(),
               },
-              {
+              ...(showImageTools ? [{
                 key: 'illustration-plan',
                 label: isPlanningIllustration ? '分析配图中...' : '智能配图建议',
                 icon: <ImagePlus className={`mr-2 h-4 w-4 text-sky-600 ${isPlanningIllustration ? 'animate-pulse' : ''}`} />,
                 disabled: isPlanningIllustration,
                 onSelect: () => void handleIllustrationPlan(),
-              },
+              }] : []),
               ...(undoSnapshot ? [{
                 key: 'undo-replace',
                 label: `撤销：${undoSnapshot.label}`,
@@ -1311,12 +1340,12 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
                 icon: <FileText className="mr-2 h-4 w-4 text-violet-600" />,
                 onSelect: () => void handleCopyXArticle(),
               },
-              {
+              ...(showImageTools ? [{
                 key: 'export-image',
                 label: '导出图片',
                 icon: <ImageDown className="mr-2 h-4 w-4 text-pink-600" />,
                 onSelect: () => setImageExportEntry('export'),
-              },
+              }] : []),
             ]}
           />
 
@@ -1627,7 +1656,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
           }}
         />
       )}
-      {illustrationPlan && (
+      {showImageTools && illustrationPlan && (
         <LazyTool onClose={handleCloseIllustrationPlan}><IllustrationPlanModal
           plan={illustrationPlan}
           selectedIds={selectedIllustrationIds}
@@ -1642,7 +1671,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
           onClose={handleCloseIllustrationPlan}
         /></LazyTool>
       )}
-      {articlePicture&&<LazyTool onClose={()=>setArticlePicture(null)}><ArticlePictureModal
+      {showImageTools && articlePicture && <LazyTool onClose={()=>setArticlePicture(null)}><ArticlePictureModal
         item={articlePicture}
         onClose={()=>setArticlePicture(null)}
         onSettings={()=>setShowSettings(true)}
@@ -1666,7 +1695,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
           pushToast('success','已插入 AI 插图');
         }}
       /></LazyTool>}
-      {lastIllustrationJob && (
+      {showImageTools && lastIllustrationJob && (
         <LazyTool onClose={() => setLastIllustrationJob(null)}><IllustrationJobPanel
           job={lastIllustrationJob}
           onRefresh={import.meta.env.VITE_APP_MODE === 'online' && !lastIllustrationJob.id.startsWith('oss-') ? handleRefreshIllustrationJob : undefined}
@@ -1675,7 +1704,13 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
           onClose={() => setLastIllustrationJob(null)}
         /></LazyTool>
       )}
-      {imageExportEntry && (
+      {showImageTools && showInteractionGallery && <InteractionGallery
+        theme={activeTheme}
+        layoutStyle={activeLayoutStyle}
+        onClose={() => setShowInteractionGallery(false)}
+        onInsert={insertInteractionCard}
+      />}
+      {showImageTools && imageExportEntry && (
         <LazyTool onClose={() => setImageExportEntry(null)}><ImageExportPanel
           elementId="wechat-article-preview"
           markdown={markdown}

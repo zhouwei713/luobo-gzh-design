@@ -6,6 +6,7 @@ import {
   validateWechatHtml,
   type WechatIssue,
 } from './wechatCompat';
+import interactionLicense from './wechat-crayon-LICENSE.txt?raw';
 
 const makeOpaqueColor = (foreground: string, background: string) => {
   const foregroundChannels = foreground.match(/[\d.]+/g)?.map(Number);
@@ -312,18 +313,76 @@ export const pickArticleStyle = (rootStyle: string, cssVariables: Record<string,
   cssVariables,
 );
 
+function scopeInteractionIds(fragment: ParentNode, namespace: string) {
+  const ids = new Map<string, string>();
+  fragment.querySelectorAll('[id]').forEach(node => {
+    const id = node.id;
+    node.id = namespace + id;
+    ids.set(id, node.id);
+    node.removeAttribute('tabindex');
+  });
+  fragment.querySelectorAll('*').forEach(node => {
+    for (const attr of node.attributes) {
+      let value = attr.value;
+      if (attr.localName === 'begin' || attr.localName === 'end') {
+        value = value.replace(/(^|;\s*)([\w-]+)\./g, (match, separator: string, id: string) =>
+          ids.has(id) ? `${separator}${ids.get(id)}.` : match);
+      } else if (attr.localName === 'href' && value.startsWith('#') && ids.has(value.slice(1))) {
+        value = `#${ids.get(value.slice(1))}`;
+      } else if (value.includes('url(#')) {
+        value = value.replace(/url\(#([\w-]+)\)/g, (match, id: string) => ids.has(id) ? `url(#${ids.get(id)})` : match);
+      }
+      if (value !== attr.value) attr.value = value;
+    }
+  });
+}
+
 /**
  * 生成最终粘贴进公众号的节点：DOM 预处理 + 兼容规整（展开 CSS 变量、leaf 包裹等），
  * 内容外包一层带底色和字体的 section，深色版式粘贴后不会丢背景。
  */
 export const buildWechatCopyRoot = (element: HTMLElement): { root: HTMLElement; issues: WechatIssue[] } => {
   const copyRoot = createWechatCopyRoot(element);
+  copyRoot.querySelectorAll<HTMLElement>('[data-interaction-fallback]').forEach(fallback => {
+    fallback.style.removeProperty('display');
+  });
+  const artwork = new Map<string, Element>();
+  const unloadedCards = copyRoot.querySelectorAll('[data-catalog-card-id]:has([data-interaction-preview]):not(:has(template))').length;
+  copyRoot.querySelectorAll('[data-interaction-preview]').forEach(preview => preview.remove());
+  const cards = copyRoot.querySelectorAll<SVGSVGElement | HTMLTemplateElement>('svg[data-interaction-art], template[data-interaction-print]');
+  if (cards.length) {
+    const namespace = `gzh${[...crypto.getRandomValues(new Uint32Array(2))].map(value => value.toString(36)).join('')}`;
+    cards.forEach((source, index) => {
+      const key = `${namespace}c${index}`;
+      let fragment: Element = source;
+      if (source instanceof HTMLTemplateElement) {
+        fragment = document.createElement('section');
+        fragment.setAttribute('data-interaction-art', '');
+        fragment.append(source.content);
+      }
+      scopeInteractionIds(fragment, key);
+      // Keep built-in fragments out of the generic HTML pass, which removes SMIL attributes.
+      const placeholder = document.createElement('span');
+      placeholder.setAttribute('leaf', key);
+      source.replaceWith(placeholder);
+      artwork.set(key, fragment);
+    });
+  }
   const rootStyle = element.getAttribute('style') || '';
   const cssVariables = extractCssVariables(rootStyle);
   const articleStyle = pickArticleStyle(rootStyle, cssVariables);
   const html = toWechatCompatibleHtml(`<section style="${articleStyle.replace(/"/g, '&quot;')}">${copyRoot.innerHTML}</section>`, { cssVariables });
   copyRoot.innerHTML = html;
   const issues = validateWechatHtml(html);
+  if (artwork.size) {
+    copyRoot.querySelectorAll('span[leaf]').forEach(placeholder => {
+      const fragment = artwork.get(placeholder.getAttribute('leaf') || '');
+      if (fragment) placeholder.replaceWith(fragment);
+    });
+    copyRoot.firstElementChild?.append(document.createComment(`\n${interactionLicense}\n`));
+    issues.unshift({ level: 'warning', rule: 'interaction-trial', message: '互动卡片请在公众号草稿中保存后重新打开，并在手机预览中测试。' });
+  }
+  if (unloadedCards) issues.unshift({ level: 'warning', rule: 'interaction-static', message: `${unloadedCards} 张互动卡片未加载，已复制为文字。` });
   const localImages = [...copyRoot.querySelectorAll<HTMLImageElement>('img')].filter(image => {
     try {
       const url = new URL(image.src);
@@ -401,15 +460,27 @@ export const copyWechatHtmlBySelection = (copyRoot: HTMLElement) => {
   });
   document.body.appendChild(copyRoot);
 
+  const hasInteraction = copyRoot.querySelector('[data-interaction-art]') !== null;
+  let copiedInteraction = false;
+  const copyInteraction = (event: ClipboardEvent) => {
+    if (!event.clipboardData) return;
+    event.clipboardData.setData('text/html', copyRoot.innerHTML);
+    event.clipboardData.setData('text/plain', getWechatPlainText(copyRoot));
+    event.preventDefault();
+    copiedInteraction = true;
+  };
+  if (hasInteraction) document.addEventListener('copy', copyInteraction, true);
+
   try {
     const range = document.createRange();
     range.selectNodeContents(copyRoot);
     selection.removeAllRanges();
     selection.addRange(range);
-    return document.execCommand('copy');
+    return document.execCommand('copy') && (!hasInteraction || copiedInteraction);
   } catch {
     return false;
   } finally {
+    if (hasInteraction) document.removeEventListener('copy', copyInteraction, true);
     selection.removeAllRanges();
     previousRanges.forEach((range) => selection.addRange(range));
     copyRoot.remove();
