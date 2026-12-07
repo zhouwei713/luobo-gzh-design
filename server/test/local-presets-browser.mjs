@@ -82,9 +82,12 @@ try{
  assert.equal((await saved()).length,30);assert.equal((await saved()).at(-1).name,'容量测试29');
  assert.match(await page.$eval('body',body=>body.textContent),/最多保存30套/);
  await page.evaluate(({key,original})=>localStorage.setItem(key,JSON.stringify([original])),{key,original});await page.reload({waitUntil:'networkidle0'});
- // A deferred heavy module must load only after its tool is opened.
- await page.click('[data-action="image-export"]');await page.waitForFunction(()=>document.body.textContent.includes('图片导出中心'));
- assert.ok(requests.some(path=>/ImageExportPanel/.test(path)));
+ // Image export is local-development only, including its former menu entry.
+ assert.equal(await page.$('[data-action="image-export"]'),null);
+ await click('更多导出',null);
+ assert.ok(!(await page.$$eval('button[aria-expanded="true"] + div button',buttons=>buttons.map(button=>button.textContent.trim()))).includes('导出图片'));
+ await page.keyboard.press('Escape');
+ assert.ok(!requests.some(path=>/ImageExportPanel/.test(path)));
  await page.reload({waitUntil:'networkidle0'});await page.setViewport({width:390,height:900});await open();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.screenshot({path:join(out,'mobile.png')});
@@ -93,14 +96,15 @@ try{
  const failureContext=await browser.createBrowserContext();
  try{
   const failurePage=await failureContext.newPage();await failurePage.setRequestInterception(true);
-  failurePage.on('request',request=>{if(/ImageExportPanel/.test(request.url()))void request.abort();else void request.continue();});
-  await failurePage.goto(base,{waitUntil:'networkidle0'});await failurePage.click('[data-action="image-export"]');
+  failurePage.on('request',request=>{if(/PlatformExportPanel/.test(request.url()))void request.abort();else void request.continue();});
+  await failurePage.goto(base,{waitUntil:'networkidle0'});
+  await failurePage.evaluate(()=>[...document.querySelectorAll('[role="tab"]')].find(tab=>tab.textContent.trim()==='X Article').click());
   await failurePage.waitForFunction(()=>document.body.textContent.includes('工具加载失败'));
   await failurePage.evaluate(()=>[...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='关闭').click());
-  assert.ok(await failurePage.$('textarea[aria-label="Markdown 正文"]'));
+  await failurePage.waitForSelector('#wechat-article-preview');
  }finally{await failureContext.close();}
  assert.deepEqual(errors,[]);assert.deepEqual(nativeDialogs,[]);
  assert.ok(!requests.some(path=>/^\/api\/(?:auth|user|admin)/.test(path)));
- const report={initialJs,initialBytes:bytes,initialGzipBytes:gzipBytes,singleToolbarEntry:true,sixFeaturedSchemes:true,guestLocalPresets:true,saveReloadApplyRenameDelete:true,jsonRoundTrip:true,storageFailurePreservesData:true,capacityPreservesExisting:true,invalidImportPreservesData:true,mobileNoOverflow:true,heavyToolsDeferred:true,failedToolCanClose:true,videoLazyRouteWorks:true,pageErrors:errors,paidRequests:0};
+ const report={initialJs,initialBytes:bytes,initialGzipBytes:gzipBytes,singleToolbarEntry:true,sixFeaturedSchemes:true,guestLocalPresets:true,saveReloadApplyRenameDelete:true,jsonRoundTrip:true,storageFailurePreservesData:true,capacityPreservesExisting:true,invalidImportPreservesData:true,mobileNoOverflow:true,heavyToolsDeferred:true,productionImageExportHidden:true,failedToolCanClose:true,videoLazyRouteWorks:true,pageErrors:errors,paidRequests:0};
  await writeFile(join(out,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
 }finally{if(browser)await browser.close();if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}if(app)await app.close();await rm(dir,{recursive:true,force:true});}

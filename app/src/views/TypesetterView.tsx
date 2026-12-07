@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type {TopicDraft} from '../services/topicDraft';
@@ -114,7 +114,6 @@ import {
 import {
   generateXArticleExport,
   generateXThreadExport,
-  type XArticleExport,
   type XThreadExport,
 } from '../services/xExportService';
 
@@ -287,7 +286,10 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
   const [isSavingPreset, setIsSavingPreset] = useState(false);
   const [previewTab, setPreviewTab] = useState<'wechat' | 'xThread' | 'xArticle'>('wechat');
   const [xThreadExport, setXThreadExport] = useState<XThreadExport | null>(null);
-  const [xArticleExport, setXArticleExport] = useState<XArticleExport | null>(null);
+  const xArticleExport = useMemo(
+    () => previewTab === 'xArticle' ? generateXArticleExport(markdown, document.baseURI) : null,
+    [markdown, previewTab],
+  );
   const [imageExportEntry,setImageExportEntry]=useState<'export'|'cover'|null>(null);
   const [showInteractionGallery, setShowInteractionGallery] = useState(false);
   const [showFeishuSidebar, setShowFeishuSidebar] = useState(false);
@@ -690,25 +692,19 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
     successMessage: string,
   ) => {
     try {
-      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
         const clipboardItem = new ClipboardItem({
           'text/html': new Blob([html], { type: 'text/html' }),
           'text/plain': new Blob([plain], { type: 'text/plain' }),
         });
         await navigator.clipboard.write([clipboardItem]);
-      } else {
-        await navigator.clipboard.writeText(plain);
+        pushToast('success', successTitle, successMessage);
+        return;
       }
-
-      pushToast('success', successTitle, successMessage);
     } catch {
-      try {
-        await navigator.clipboard.writeText(plain);
-        pushToast('success', successTitle, `${successMessage}（已使用纯文本兼容模式）`);
-      } catch {
-        pushToast('error', '复制失败', '请重试，或检查浏览器剪贴板权限。');
-      }
+      // Browsers may reject HTML while still accepting plain text.
     }
+    await copyPlainText(plain, '已复制纯文本', '当前浏览器未能复制富文本，剪贴板中不含排版样式。');
   };
 
   const handleCopyXThread = async () => {
@@ -719,8 +715,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
   };
 
   const handleCopyXArticle = async () => {
-    const nextExport = generateXArticleExport(markdown);
-    setXArticleExport(nextExport);
+    const nextExport = xArticleExport ?? generateXArticleExport(markdown, document.baseURI);
     setPreviewTab('xArticle');
     await copyRichText(
       nextExport.combinedHtml,
@@ -1160,9 +1155,6 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
     if (tab === 'xThread') {
       setXThreadExport((current) => current || generateXThreadExport(markdown));
     }
-    if (tab === 'xArticle') {
-      setXArticleExport((current) => current || generateXArticleExport(markdown));
-    }
     setPreviewTab(tab);
   };
 
@@ -1468,11 +1460,13 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
                     themeColor={activeTheme.primary}
                     onChange={setActiveComponentStyle}
                   />
-                  <select className="wb-preview-width" value={previewWidth} onChange={event => setPreviewWidth(Number(event.target.value) as 375 | 677)} aria-label="预览宽度">
-                    <option value={375}>手机 375px</option>
-                    <option value={677}>宽屏 677px</option>
-                  </select>
                 </>
+              )}
+              {previewTab !== 'xThread' && (
+                <select className="wb-preview-width" value={previewWidth} onChange={event => setPreviewWidth(Number(event.target.value) as 375 | 677)} aria-label="预览宽度">
+                  <option value={375}>手机 375px</option>
+                  <option value={677}>宽屏 677px</option>
+                </select>
               )}
             </div>
           </div>
@@ -1506,6 +1500,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
                 threadExport={xThreadExport}
                 articleExport={xArticleExport}
                 activePlatform={previewTab}
+                previewWidth={previewWidth}
                 onCopyThreadAll={() => {
                   if (!xThreadExport) return;
                   void copyPlainText(xThreadExport.combinedText, '复制成功', `X Thread 文案已复制，共 ${xThreadExport.posts.length} 条。`);
@@ -1520,7 +1515,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
                 onCopyArticleBody={() => {
                   if (!xArticleExport) return;
                   void copyRichText(
-                    xArticleExport.bodyRichHtml,
+                    xArticleExport.bodyClipboardHtml,
                     xArticleExport.body,
                     '复制成功',
                     'X Article 正文已以富文本形式复制。',

@@ -1,0 +1,178 @@
+.wb-x-export-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 9px 15px;
+  border-bottom: 1px solid var(--wb-line);
+  background: #fcfdfc;
+}
+
+.wb-x-export-toolbar p {
+  flex: 1 1 210px;
+  margin: 0;
+  color: #587062;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+[data-app-skin="dark"] .wb-x-export-toolbar p { color: var(--wb-muted); }
+
+.wb-x-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wb-x-export-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--wb-line, #dce8de);
+  border-radius: 6px;
+  color: var(--wb-ink, #203b2d);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wb-x-export-button:hover { border-color: var(--wb-green); color: var(--wb-green); }
+.wb-x-export-button:focus-visible { outline: 2px solid var(--wb-green); outline-offset: 2px; }
+
+.wb-x-export-button.is-primary {
+  border-color: transparent;
+  background: var(--wb-green);
+  color: #fff;
+}
+
+.wb-x-export-button.is-primary:hover { filter: brightness(.9); }
+[data-app-skin="dark"] .wb-x-export-button.is-primary { color: #10261c; }
+
+.wb-x-export-paper {
+  --wb-ink: #203b2d;
+  --wb-line: #dce8de;
+  --wb-green: #08765a;
+  max-width: 100%;
+  padding: clamp(18px, 4vw, 30px);
+  color-scheme: light;
+  color: #26382e;
+  overflow-wrap: anywhere;
+}
+
+.wb-x-article-paper > header {
+  margin-bottom: 21px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e7eee6;
+}
+
+.wb-x-article-paper > header h2 {
+  margin: 0;
+  color: var(--wb-ink);
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.wb-x-article-paper > header p {
+  margin: 8px 0 0;
+  color: #52695b;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.wb-x-article-body { font-size: 15px; line-height: 1.8; }
+.wb-x-article-body :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.35em 0 .55em;
+  color: var(--wb-ink);
+  font-weight: 700;
+  line-height: 1.45;
+}
+.wb-x-article-body :is(h1, h2) { font-size: 1.25em; }
+.wb-x-article-body h3 { font-size: 1.1em; }
+.wb-x-article-body p { margin: 0 0 1em; }
+.wb-x-article-body :is(ul, ol) { margin: 0 0 1em; padding-inline-start: 1.45em; }
+.wb-x-article-body ul { list-style: disc; }
+.wb-x-article-body ol { list-style: decimal; }
+.wb-x-article-body li :is(ul, ol) { margin-bottom: 0; }
+.wb-x-article-body a { color: var(--wb-green); text-decoration: underline; }
+.wb-x-article-body img { max-width: 100%; height: auto; }
+.wb-x-article-body blockquote {
+  margin: 1em 0;
+  padding: .65em .9em;
+  border-inline-start: 3px solid #9ec6ae;
+  background: #f3f8f4;
+}
+.wb-x-article-body blockquote :last-child { margin-bottom: 0; }
+.wb-x-article-body hr { margin: 1.4em 0; border-color: #e1ebe3; }
+.wb-x-article-body :not(pre) > code {
+  padding: .12em .32em;
+  border-radius: 4px;
+  background: #eef4ef;
+  font-size: .92em;
+}
+.wb-x-article-body pre {
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  background: #f7faf7;
+  color: #26382e;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: normal;
+}
+.wb-x-article-code {
+  margin: 1.15em 0;
+  overflow: hidden;
+  border: 1px solid var(--wb-line);
+  border-radius: 8px;
+}
+.wb-x-article-code-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px 5px 12px;
+  border-bottom: 1px solid var(--wb-line);
+  color: #52695b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.wb-x-thread-paper {
+  width: 677px;
+  min-height: 0;
+}
+
+.wb-x-thread-post + .wb-x-thread-post {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-x-thread-post-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: #52695b;
+  font-size: 11px;
+}
+
+.wb-x-thread-post-header strong {
+  color: var(--wb-green);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-x-thread-post-header .wb-x-export-actions { align-items: center; }
+
+.wb-x-thread-post > p {
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}

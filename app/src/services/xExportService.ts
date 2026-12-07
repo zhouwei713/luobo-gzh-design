@@ -19,8 +19,8 @@ export interface XArticleExport {
   subtitle: string;
   body: string;
   combinedText: string;
-  bodyHtml: string;
-  bodyRichHtml: string;
+  bodyPreviewHtml: string;
+  bodyClipboardHtml: string;
   combinedHtml: string;
   codeBlocks: XArticleCodeBlock[];
 }
@@ -37,86 +37,59 @@ type Section = {
   content: string;
 };
 
+type ArticleToken = ReturnType<MarkdownIt['parse']>[number];
 const articleMarkdown = new MarkdownIt({
   html: false,
   linkify: true,
   typographer: false,
-  breaks: false,
+  breaks: true,
 });
 
-articleMarkdown.renderer.rules.heading_open = (_tokens, idx, options, _env, self) => {
-  const token = _tokens[idx];
-  const level = Number(token.tag.slice(1));
-  const styleMap: Record<number, string> = {
-    1: 'margin:40px 0 16px;font-size:32px;line-height:1.2;font-weight:800;color:#0f172a;',
-    2: 'margin:32px 0 14px;font-size:24px;line-height:1.28;font-weight:800;color:#0f172a;',
-    3: 'margin:24px 0 12px;font-size:19px;line-height:1.34;font-weight:700;color:#0f172a;',
+const clipboardMarkdown = new MarkdownIt({ breaks: true });
+const clipboardRules = clipboardMarkdown.renderer.rules;
+const tableCellSeparator = ' ｜ ';
+const cardTagPrefix = /^ {0,3}<\/?(?:SummaryCard|InfoCard|ScrollCard|LongImageCard|CoverCard|TocCard|AuthorCard)(?=[\s/>])/im;
+const cardTagLine = /^ {0,3}<(\/?)(SummaryCard|InfoCard|ScrollCard|LongImageCard|CoverCard|TocCard|AuthorCard)(?=[\s/>])((?:"[^"]*"|'[^']*'|[^'">])*)>(.*)$/i;
+
+for (const type of ['table_open', 'table_close', 'thead_open', 'thead_close', 'tbody_open', 'tbody_close']) {
+  clipboardRules[type] = () => '';
+}
+clipboardRules.tr_open = () => '<p>';
+clipboardRules.tr_close = () => '</p>\n';
+clipboardRules.th_open = (tokens, index) => (tokens[index - 1]?.type === 'tr_open' ? '' : tableCellSeparator) + '<strong>';
+clipboardRules.th_close = () => '</strong>';
+clipboardRules.td_open = (tokens, index) => tokens[index - 1]?.type === 'tr_open' ? '' : tableCellSeparator;
+clipboardRules.td_close = () => '';
+
+type ArticleRenderEnvironment = { previewCodeIndex?: number };
+
+for (const type of ['fence', 'code_block'] as const) {
+  const renderCode = clipboardRules[type]!;
+  clipboardRules[type] = (tokens, index, options, env: ArticleRenderEnvironment, renderer) => {
+    const html = renderCode(tokens, index, options, env, renderer);
+    const token = tokens[index];
+    if (env.previewCodeIndex === undefined || !token.content.trim()) return html;
+
+    const codeIndex = env.previewCodeIndex++;
+    const label = articleMarkdown.utils.escapeHtml(token.info.trim().toUpperCase() || 'TEXT');
+    return `<div class="wb-x-article-code">
+      <div class="wb-x-article-code-heading">
+        <span>${label}</span>
+        <button type="button" class="wb-x-export-button" data-copy-code="${codeIndex}">复制代码</button>
+      </div>
+      ${html}
+    </div>\n`;
   };
-  token.attrSet('style', styleMap[level] || styleMap[3]);
-  return self.renderToken(_tokens, idx, options);
-};
+}
 
-articleMarkdown.renderer.rules.paragraph_open = (tokens, idx, options, _env, self) => {
-  tokens[idx].attrSet('style', 'margin:0 0 18px;font-size:17px;line-height:1.85;color:#334155;');
-  return self.renderToken(tokens, idx, options);
-};
-
-articleMarkdown.renderer.rules.bullet_list_open = (tokens, idx, options, _env, self) => {
-  tokens[idx].attrSet('style', 'margin:0 0 22px;padding-left:22px;color:#334155;');
-  return self.renderToken(tokens, idx, options);
-};
-
-articleMarkdown.renderer.rules.ordered_list_open = (tokens, idx, options, _env, self) => {
-  tokens[idx].attrSet('style', 'margin:0 0 22px;padding-left:24px;color:#334155;');
-  return self.renderToken(tokens, idx, options);
-};
-
-articleMarkdown.renderer.rules.list_item_open = (tokens, idx, options, _env, self) => {
-  tokens[idx].attrSet('style', 'margin:0 0 10px;line-height:1.8;font-size:16px;');
-  return self.renderToken(tokens, idx, options);
-};
-
-articleMarkdown.renderer.rules.blockquote_open = (tokens, idx, options, _env, self) => {
-  tokens[idx].attrSet('style', 'margin:24px 0;padding:18px 20px;border-left:4px solid #38bdf8;background:linear-gradient(180deg,rgba(240,249,255,0.95),rgba(248,250,252,0.92));border-radius:0 18px 18px 0;');
-  return self.renderToken(tokens, idx, options);
-};
-
-articleMarkdown.renderer.rules.hr = () => '<hr style="margin:28px 0;border:none;border-top:1px solid rgba(148,163,184,0.35);" />';
-
-articleMarkdown.renderer.rules.code_inline = (tokens, idx) => {
-  const content = articleMarkdown.utils.escapeHtml(tokens[idx].content);
-  return `<code style="padding:2px 8px;border-radius:8px;background:#e2e8f0;color:#0f172a;font-size:0.92em;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;">${content}</code>`;
-};
-
-articleMarkdown.renderer.rules.fence = (tokens, idx) => {
-  const token = tokens[idx];
-  const language = token.info.trim();
-  const content = articleMarkdown.utils.escapeHtml(token.content);
-  const label = language ? language.toUpperCase() : 'CODE';
-  return [
-    '<div style="margin:26px 0;overflow:hidden;border:1px solid rgba(15,23,42,0.08);border-radius:22px;box-shadow:0 20px 45px rgba(15,23,42,0.08);">',
-    `<div style="padding:10px 16px;background:#0f172a;color:#cbd5e1;font-size:12px;font-weight:700;letter-spacing:0.08em;">${label}</div>`,
-    `<pre style="margin:0;padding:18px 20px;overflow:auto;background:#f8fafc;color:#0f172a;font-size:14px;line-height:1.7;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;"><code>${content}</code></pre>`,
-    '</div>',
-  ].join('');
-};
-
-articleMarkdown.renderer.rules.image = (tokens, idx) => {
-  const token = tokens[idx];
-  const src = token.attrGet('src') || '';
-  const alt = articleMarkdown.utils.escapeHtml(token.content || token.attrGet('alt') || 'article image');
-  return [
-    '<figure style="margin:30px 0;">',
-    `<img src="${src}" alt="${alt}" style="display:block;max-width:100%;height:auto;border-radius:22px;box-shadow:0 28px 60px rgba(15,23,42,0.16),0 6px 20px rgba(15,23,42,0.08);" />`,
-    alt ? `<figcaption style="margin-top:10px;font-size:13px;line-height:1.6;color:#64748b;">${alt}</figcaption>` : '',
-    '</figure>',
-  ].join('');
-};
-
-articleMarkdown.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
-  tokens[idx].attrSet('style', 'color:#0f766e;text-decoration:underline;text-decoration-color:rgba(15,118,110,0.35);text-underline-offset:3px;font-weight:600;');
-  return self.renderToken(tokens, idx, options);
-};
+function resolveArticleUrl(url: string, baseUrl?: string): string {
+  if (!baseUrl || url.startsWith('#')) return url;
+  try {
+    return new URL(url, baseUrl).href;
+  } catch {
+    return url;
+  }
+}
 
 function stripMarkdown(value: string): string {
   return value
@@ -185,9 +158,11 @@ function splitSections(markdown: string): Section[] {
   return sections.filter((section) => section.content || section.heading);
 }
 
+const sentenceBoundary = /(?<=[。！？!?.])\s+|\n+/;
+
 function toSentences(value: string): string[] {
   return stripMarkdown(value)
-    .split(/(?<=[。！？!?\.])\s+|\n+/)
+    .split(sentenceBoundary)
     .map((sentence) => sentence.trim())
     .filter(Boolean);
 }
@@ -246,22 +221,70 @@ function clampPostContent(value: string, maxChars: number): string[] {
   return posts;
 }
 
-function extractCodeBlocks(markdown: string): XArticleCodeBlock[] {
-  const matches = Array.from(markdown.matchAll(/```([^\n`]*)\n([\s\S]*?)```/g));
-  return matches
-    .map((match, index) => {
-      const language = (match[1] || '').trim();
-      const content = (match[2] || '').replace(/\s+$/, '');
-      if (!content.trim()) return null;
+function isCodeBlock(token: ArticleToken): boolean {
+  return token.type === 'fence' || token.type === 'code_block';
+}
 
-      return {
-        id: `x-article-code-${index + 1}`,
-        language: language || 'text',
-        label: language ? language.toUpperCase() : 'TEXT',
-        content,
-      };
-    })
-    .filter((block): block is XArticleCodeBlock => Boolean(block));
+function parseArticleMarkdown(markdown: string): ArticleToken[] {
+  const tokens = articleMarkdown.parse(markdown, {});
+  if (!cardTagPrefix.test(markdown)) return tokens;
+
+  const codeLines = new Set<number>();
+  for (const token of tokens) {
+    if (!isCodeBlock(token) || !token.map) continue;
+    for (let line = token.map[0]; line < token.map[1]; line++) codeLines.add(line);
+  }
+
+  const expanded = markdown.split(/\r\n?|\n/).map((line, index) => {
+    if (codeLines.has(index)) return line;
+    const match = cardTagLine.exec(line);
+    if (!match) return line;
+
+    const [, closing, tag, attrs, remainder] = match;
+    if (closing) return remainder.trimStart();
+
+    const titleAttr = /\btitle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+    const nameAttr = tag.toLowerCase() === 'authorcard' ? /\bname\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs) : null;
+    const title = (titleAttr?.[1] ?? titleAttr?.[2] ?? nameAttr?.[1] ?? nameAttr?.[2] ?? '').trim();
+    const safeTitle = title.replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/g, '\\$&');
+    const body = remainder.replace(new RegExp(`</${tag}>\\s*$`, 'i'), '').trimStart();
+    return safeTitle ? `\n**${safeTitle}**\n\n${body}` : `\n${body}`;
+  }).join('\n');
+
+  return articleMarkdown.parse(expanded, {});
+}
+
+function resolveArticleLinks(tokens: ArticleToken[], baseUrl?: string) {
+  if (!baseUrl) return;
+  for (const token of tokens) {
+    for (const child of token.children ?? []) {
+      const attr = child.type === 'image' ? 'src' : child.type === 'link_open' ? 'href' : '';
+      if (!attr) continue;
+      const url = child.attrGet(attr);
+      if (url) child.attrSet(attr, resolveArticleUrl(url, baseUrl));
+    }
+  }
+}
+
+function articleInlineText(tokens: ArticleToken[]): string {
+  return tokens.map(token => {
+    if (token.type === 'image') return articleInlineText(token.children ?? []);
+    if (token.type === 'softbreak' || token.type === 'hardbreak') return '\n';
+    if (token.type === 'text' || token.type === 'code_inline' || token.type === 'text_special') return token.content;
+    return '';
+  }).join('');
+}
+
+function extractCodeBlocks(tokens: ArticleToken[]): XArticleCodeBlock[] {
+  return tokens.filter(token => isCodeBlock(token) && token.content.trim()).map((token, index) => {
+    const language = token.info.trim() || 'text';
+    return {
+      id: `x-article-code-${index + 1}`,
+      language,
+      label: language.toUpperCase(),
+      content: token.content.replace(/\n$/, ''),
+    };
+  });
 }
 
 export function generateXThreadExport(markdown: string): XThreadExport {
@@ -319,47 +342,39 @@ export function generateXThreadExport(markdown: string): XThreadExport {
   };
 }
 
-export function generateXArticleExport(markdown: string): XArticleExport {
-  const sections = splitSections(markdown);
-  const codeBlocks = extractCodeBlocks(markdown);
-  const title = normalizeTitle(sections[0]?.heading || '未命名内容');
-  const leadSource = sections.find((section) => section.content)?.content || '';
-  const subtitle = shorten(toSentences(leadSource)[0] || stripMarkdown(leadSource) || title, 90);
-  const bodyMarkdown = sections
-    .map((section, index) => {
-      const heading = normalizeTitle(section.heading);
-      const content = section.content.trim();
-      if (!content) return '';
-      if (index === 0) return content;
-      if (!heading || heading === '正文') return content;
-      return `## ${heading}\n\n${content}`;
-    })
-    .filter(Boolean)
-    .join('\n\n');
-
-  const body = bodyMarkdown.trim();
-  const bodyHtml = articleMarkdown.render(body);
-  const bodyRichHtml = `
-    <div style="max-width:760px;margin:0 auto;padding:8px 0;font-family:'Georgia','Times New Roman',serif;">
-      ${bodyHtml}
-    </div>
-  `.trim();
+export function generateXArticleExport(markdown: string, baseUrl?: string): XArticleExport {
+  const tokens = parseArticleMarkdown(markdown);
+  const firstHeading = tokens[0]?.type === 'heading_open' && /^h[1-3]$/.test(tokens[0].tag) ? tokens[1] : undefined;
+  const title = normalizeTitle(firstHeading?.content || (tokens.length ? '正文' : '未命名内容'));
+  const bodyTokens = firstHeading ? tokens.slice(3) : tokens;
+  resolveArticleLinks(bodyTokens, baseUrl);
+  const codeBlocks = extractCodeBlocks(bodyTokens);
+  const lead = bodyTokens.find((token, index) => token.type === 'inline' && bodyTokens[index - 1]?.type === 'paragraph_open');
+  const leadText = articleInlineText(lead?.children ?? []).trim();
+  const subtitle = shorten(leadText.split(sentenceBoundary)[0] || title, 90);
+  const body = bodyTokens.map(token => {
+    if (token.type === 'inline') return articleInlineText(token.children ?? []);
+    if (isCodeBlock(token)) return token.content.replace(/\n$/, '');
+    return '';
+  }).filter(text => text.trim()).join('\n\n');
+  const bodyClipboardHtml = clipboardMarkdown.renderer.render(bodyTokens, clipboardMarkdown.options, {});
+  const bodyPreviewHtml = clipboardMarkdown.renderer.render(bodyTokens, clipboardMarkdown.options, {
+    previewCodeIndex: 0,
+  });
   const combinedText = [title, subtitle, body].filter(Boolean).join('\n\n');
-  const combinedHtml = `
-    <article style="max-width:760px;margin:0 auto;padding:12px 0;font-family:'Georgia','Times New Roman',serif;">
-      <h1 style="margin:0 0 14px;font-size:38px;line-height:1.12;font-weight:800;color:#0f172a;">${title}</h1>
-      <p style="margin:0 0 26px;font-size:18px;line-height:1.75;color:#475569;">${subtitle}</p>
-      <div>${bodyHtml}</div>
-    </article>
-  `.trim();
+  const combinedHtml = [
+    `<h1>${articleMarkdown.utils.escapeHtml(title)}</h1>`,
+    `<p>${articleMarkdown.utils.escapeHtml(subtitle)}</p>`,
+    bodyClipboardHtml,
+  ].join('\n');
 
   return {
     title,
     subtitle,
     body,
     combinedText,
-    bodyHtml,
-    bodyRichHtml,
+    bodyPreviewHtml,
+    bodyClipboardHtml,
     combinedHtml,
     codeBlocks,
   };
