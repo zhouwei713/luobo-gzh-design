@@ -48,7 +48,6 @@ import { api as discoveryApi } from '../features/discovery/api';
 import {accountsEnabled,phaseTwoEnabled} from '../services/releaseScope';
 import { HeaderMenu } from '../components/ui/HeaderMenu';
 import { InputPromptModal } from '../components/ui/InputPromptModal';
-import { InteractionGallery } from '../components/ui/InteractionGallery';
 import { ToastStack, type ToastItem, type ToastTone } from '../components/ui/ToastStack';
 import { TypographyControl } from '../components/ui/TypographyControl';
 import { ComponentStyleControl } from '../components/ui/ComponentStyleControl';
@@ -125,6 +124,7 @@ const IllustrationPlanModal = lazy(() => import('../components/ui/IllustrationPl
 const ArticlePictureModal = lazy(() => import('../components/ui/ArticlePictureModal').then(module => ({default:module.ArticlePictureModal})));
 const PlatformExportPanel = lazy(() => import('../components/ui/PlatformExportPanel').then(module => ({default:module.PlatformExportPanel})));
 const ImageExportPanel = lazy(() => import('../components/ui/ImageExportPanel').then(module => ({default:module.ImageExportPanel})));
+const InteractionGallery = lazy(() => import('../components/ui/InteractionGallery').then(module => ({default:module.InteractionGallery})));
 
 const defaultMarkdown = `# 01 | 完整排版演示 | /// MARKDOWN GUIDE
 
@@ -1273,10 +1273,10 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
             setUndoSnapshot(snapshot);
             setMarkdown(text);
           }}/>}
+          <button type="button" data-action="interaction-cards" className="wb-image-action flex items-center whitespace-nowrap" onClick={() => setShowInteractionGallery(true)}>
+            <BookOpen className="mr-1.5 h-4 w-4" />互动卡片
+          </button>
           {showImageTools && <>
-            <button type="button" className="wb-image-action flex items-center whitespace-nowrap" onClick={() => setShowInteractionGallery(true)}>
-              <BookOpen className="mr-1.5 h-4 w-4" />互动卡片
-            </button>
             <button className="wb-image-action flex items-center whitespace-nowrap" data-action="image-export" onClick={() => setImageExportEntry('export')}>
               <ImageDown className="mr-1.5 h-4 w-4" />导出图片
             </button>
@@ -1699,12 +1699,14 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
           onClose={() => setLastIllustrationJob(null)}
         /></LazyTool>
       )}
-      {showImageTools && showInteractionGallery && <InteractionGallery
-        theme={activeTheme}
-        layoutStyle={activeLayoutStyle}
-        onClose={() => setShowInteractionGallery(false)}
-        onInsert={insertInteractionCard}
-      />}
+      {showInteractionGallery && (
+        <LazyTool onClose={() => setShowInteractionGallery(false)}><InteractionGallery
+          theme={activeTheme}
+          layoutStyle={activeLayoutStyle}
+          onClose={() => setShowInteractionGallery(false)}
+          onInsert={insertInteractionCard}
+        /></LazyTool>
+      )}
       {showImageTools && imageExportEntry && (
         <LazyTool onClose={() => setImageExportEntry(null)}><ImageExportPanel
           elementId="wechat-article-preview"

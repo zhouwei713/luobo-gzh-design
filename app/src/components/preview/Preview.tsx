@@ -19,7 +19,6 @@ import { CoverCard } from '../typesetter/CoverCard';
 import { TocCard } from '../typesetter/TocCard';
 import { AuthorCard } from '../typesetter/AuthorCard';
 import { InteractionCard } from '../typesetter/InteractionCard';
-import { isLocalOssDevelopment } from '../../services/localDevelopment';
 import { DEFAULT_THEME } from '../../core/theme';
 import type { Theme } from '../../core/theme';
 import { DEFAULT_LAYOUT_STYLE, DEFAULT_IMAGE_STYLE } from '../../core/style';
@@ -42,6 +41,7 @@ interface PreviewProps {
   componentStyle?: ComponentStyleConfig;
   /** 复制与导出依赖默认 id 定位正文；额外渲染的预览（如 AI 结果确认）需换一个 id */
   elementId?: string;
+  interactiveCards?: boolean;
 }
 
 export const Preview: React.FC<PreviewProps> = ({
@@ -53,6 +53,7 @@ export const Preview: React.FC<PreviewProps> = ({
   emphasis = DEFAULT_EMPHASIS_CONFIG,
   typography = DEFAULT_TYPOGRAPHY_CONFIG,
   componentStyle = DEFAULT_COMPONENT_STYLE_CONFIG,
+  interactiveCards = true,
 }) => {
   const components = useMemo(
     () => parseMarkdownToJSON(markdown, theme, layoutStyle, emphasis),
@@ -104,7 +105,7 @@ export const Preview: React.FC<PreviewProps> = ({
       case 'author_card':
         return <AuthorCard key={comp.id} name={comp.metadata?.name} avatar={comp.metadata?.avatar} content={comp.content} cta={comp.metadata?.cta} theme={theme} layoutStyle={layoutStyle} componentStyle={componentStyle} />;
       case 'interaction_card':
-        return <InteractionCard key={comp.id} card={comp.content} theme={theme} layoutStyle={layoutStyle} interactive={isLocalOssDevelopment()} />;
+        return <InteractionCard key={comp.id} card={comp.content} theme={theme} layoutStyle={layoutStyle} interactive={interactiveCards} />;
       default:
         return null;
     }

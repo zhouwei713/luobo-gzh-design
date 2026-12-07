@@ -69,6 +69,7 @@ export function renderArticle(markdown: string, scheme: StyleScheme): RenderResu
       emphasis={scheme.emphasis}
       typography={scheme.typography}
       componentStyle={scheme.componentStyle}
+      interactiveCards={false}
     />,
   );
   // React 19 服务端渲染会给图片补 <link rel="preload">，正文里用不到

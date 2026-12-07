@@ -24,7 +24,7 @@ try{
  page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>requests.push(new URL(request.url()).pathname));
  await page.goto(base,{waitUntil:'networkidle0'});
  const initialJs=[...new Set(requests.filter(path=>path.endsWith('.js')))];
- assert.ok(initialJs.length>0);assert.ok(!initialJs.some(path=>/ImageExportPanel|VideoCompareView|IllustrationPlanModal|IllustrationJobPanel/.test(path)));
+ assert.ok(initialJs.length>0);assert.ok(!initialJs.some(path=>/ImageExportPanel|VideoCompareView|IllustrationPlanModal|IllustrationJobPanel|InteractionGallery|artwork/.test(path)));
  let bytes=0,gzipBytes=0;for(const path of initialJs){const data=await readFile(join(root,'app/dist',path));bytes+=data.length;gzipBytes+=gzipSync(data,{level:9}).length;}
  const click=async(text,within=scope)=>page.evaluate(({text,within})=>{const root=within?document.querySelector(within):document;const button=[...root.querySelectorAll('button')].find(button=>button.textContent.trim()===text);if(!button)throw Error('Missing button '+text);button.click();},{text,within});
  const fill=async(selector,value)=>page.$eval(selector,(input,value)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));},value);
@@ -82,7 +82,8 @@ try{
  assert.equal((await saved()).length,30);assert.equal((await saved()).at(-1).name,'容量测试29');
  assert.match(await page.$eval('body',body=>body.textContent),/最多保存30套/);
  await page.evaluate(({key,original})=>localStorage.setItem(key,JSON.stringify([original])),{key,original});await page.reload({waitUntil:'networkidle0'});
- // Image export is local-development only, including its former menu entry.
+ // Image export is local-development only, including its former menu entry; interactive cards are public.
+ assert.ok(await page.$('[data-action="interaction-cards"]'));
  assert.equal(await page.$('[data-action="image-export"]'),null);
  await click('更多导出',null);
  assert.ok(!(await page.$$eval('button[aria-expanded="true"] + div button',buttons=>buttons.map(button=>button.textContent.trim()))).includes('导出图片'));
