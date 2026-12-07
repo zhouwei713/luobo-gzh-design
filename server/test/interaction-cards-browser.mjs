@@ -56,6 +56,14 @@ try {
   assert.ok(await page.$('[data-action="interaction-cards"]'), 'Interactive cards button should be visible in production');
   assert.equal(await page.$('[data-action="image-export"]'), null, 'Image export remains hidden in production');
 
+  // Place caret near the top of the editor and verify inserting a card keeps caret & scroll position there.
+  await page.evaluate(() => {
+    const ta = document.querySelector('textarea[aria-label="Markdown 正文"]');
+    ta.focus();
+    ta.setSelectionRange(120, 120);
+    ta.scrollTop = 40;
+  });
+
   // Open gallery, search for card 02, wait for catalog SVG preview to mount, and insert it.
   await page.click('[data-action="interaction-cards"]');
   await page.waitForSelector('dialog[open] #interaction-gallery-title');
@@ -68,6 +76,12 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('[data-catalog-option]').length === 1);
   await page.click('dialog[open] [data-catalog-option="2"]');
   await page.waitForSelector('dialog[open] [data-catalog-card-id="2"] [data-interaction-preview] svg');
+  await page.waitForSelector('dialog[open] [data-interaction-config] [data-slot-key="轻点纸面，读一条批注"]');
+  await page.$eval('dialog[open] [data-interaction-config] [data-slot-key="轻点纸面，读一条批注"]', input => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '点这里看核心结论');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.waitForFunction(() => (document.querySelector('dialog[open] [data-catalog-card-id="2"] [data-interaction-preview] svg')?.textContent || '').includes('点这里看核心结论'));
   await page.evaluate(() => {
     const button = [...document.querySelectorAll('dialog[open] button')].find(item => item.textContent.trim() === '插入这张卡片');
     if (!button) throw new Error('Missing insert catalog card button');
@@ -77,9 +91,37 @@ try {
   await page.waitForSelector('#wechat-article-preview [data-catalog-card-id="2"] [data-interaction-preview] svg');
   await page.waitForSelector('#wechat-article-preview [data-catalog-card-id="2"] template[data-interaction-print]');
 
-  // Open gallery again and insert the default editable reveal card (id 1).
+  const editorAfterFirstInsert = await page.evaluate(() => {
+    const ta = document.querySelector('textarea[aria-label="Markdown 正文"]');
+    return {
+      insertedAt: ta.value.indexOf('wechat-interaction'),
+      selectionStart: ta.selectionStart,
+      selectionEnd: ta.selectionEnd,
+      length: ta.value.length,
+      scrollTop: ta.scrollTop,
+      maxScroll: ta.scrollHeight - ta.clientHeight,
+    };
+  });
+  assert.ok(editorAfterFirstInsert.insertedAt >= 120 && editorAfterFirstInsert.insertedAt <= 126, 'Card must insert at cursor near top');
+  assert.equal(editorAfterFirstInsert.selectionStart, editorAfterFirstInsert.selectionEnd);
+  assert.ok(editorAfterFirstInsert.selectionStart < editorAfterFirstInsert.length - 100, 'Caret must stay near inserted card, not jump to bottom');
+  assert.ok(editorAfterFirstInsert.scrollTop < editorAfterFirstInsert.maxScroll - 200, 'Editor scrollTop must not jump to bottom');
+
+  // Open gallery again, customize card 01 (reveal) button text and title, verify live preview, and insert.
   await page.click('[data-action="interaction-cards"]');
   await page.waitForSelector('dialog[open] #interaction-gallery-title');
+  await page.$eval('dialog[open] [data-interaction-config] input[aria-label="卡片标题"]', input => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '我的测试问题');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.$eval('dialog[open] [data-interaction-config] input[aria-label="遮罩按钮文字"]', input => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '点我揭晓玩法');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.waitForFunction(() => {
+    const preview = document.querySelector('dialog[open] [data-interaction-card="reveal"]');
+    return Boolean(preview && preview.textContent.includes('我的测试问题') && preview.textContent.includes('点我揭晓玩法'));
+  });
   await page.evaluate(() => {
     const button = [...document.querySelectorAll('dialog[open] button')].find(item => item.textContent.trim() === '插入揭晓卡');
     if (!button) throw new Error('Missing insert reveal card button');
@@ -90,14 +132,20 @@ try {
 
   const previewReady = await page.evaluate(() => {
     const preview = document.querySelector('#wechat-article-preview');
+    const revealCard = preview?.querySelector('[data-interaction-card="reveal"]');
+    const sampleSvg = preview?.querySelector('[data-catalog-card-id="2"] [data-interaction-preview] svg');
     return {
       text: preview?.textContent || '',
-      hasRevealSvg: Boolean(preview?.querySelector('[data-interaction-card="reveal"] svg[data-interaction-art]')),
-      hasSampleSvg: Boolean(preview?.querySelector('[data-catalog-card-id="2"] [data-interaction-preview] svg')),
+      hasRevealSvg: Boolean(revealCard?.querySelector('svg[data-interaction-art]')),
+      revealCustomButton: Boolean(revealCard?.textContent?.includes('点我揭晓玩法')),
+      hasSampleSvg: Boolean(sampleSvg),
+      sampleCustomText: Boolean(sampleSvg?.textContent?.includes('点这里看核心结论')),
     };
   });
   assert.equal(previewReady.hasRevealSvg, true);
+  assert.equal(previewReady.revealCustomButton, true);
   assert.equal(previewReady.hasSampleSvg, true);
+  assert.equal(previewReady.sampleCustomText, true);
   assert.equal(previewReady.text.includes('正在加载互动预览'), false);
 
   // Verify lazy chunks loaded only after opening gallery.
@@ -140,6 +188,9 @@ try {
   assert.equal(copied.html.includes('wGZHCARDn'), false, 'Catalog SMIL IDs must be namespaced');
   assert.equal(copied.html.includes('wemptyn'), false, 'Empty SMIL IDs must be namespaced');
   assert.ok(copied.html.includes('先用一句话交代用途'), 'Catalog fallback summary should survive WeChat export');
+  assert.ok(copied.html.includes('点这里看核心结论'), 'Custom catalog SVG text should survive WeChat export');
+  assert.ok(copied.html.includes('点我揭晓玩法'), 'Custom reveal button text should survive WeChat export');
+  assert.ok(copied.html.includes('我的测试问题'), 'Custom reveal title should survive WeChat export');
   assert.ok(copied.html.includes('答案：告诉模型读者是谁'), 'Reveal fallback answer should survive WeChat export');
   assert.ok(copied.text.includes('渐显与渐隐'));
 

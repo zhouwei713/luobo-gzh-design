@@ -3,19 +3,11 @@ import type { CatalogCard } from '../../core/interactionCards';
 import type { LayoutStyle } from '../../core/style';
 import type { Theme } from '../../core/theme';
 import { cardFrame, cardPalette } from './appearance';
+import { loadArtwork, type Artwork } from './artworkLoader';
+import { applyArtworkTexts } from './artworkText';
 import { interactionCatalog, interactionKinds } from './catalog';
 import { mountArtwork } from './mountArtwork';
 import './catalogArtwork.css';
-
-type Artwork = { live: string; print: string };
-let artworkImport: Promise<Record<string, Artwork>> | undefined;
-function loadArtwork() {
-  artworkImport ??= import('./artwork.json').then(module => module.default).catch(error => {
-    artworkImport = undefined;
-    throw error;
-  });
-  return artworkImport;
-}
 
 export function CatalogInteractionCard({ card, theme, layoutStyle, interactive = true }: {
   card: CatalogCard;
@@ -45,14 +37,18 @@ export function CatalogInteractionCard({ card, theme, layoutStyle, interactive =
     return () => { current = false; };
   }, [interactive, card.id]);
 
-  useEffect(() => {
-    if (!interactive || !art || !stage.current) return;
-    return mountArtwork(stage.current, title);
-  }, [interactive, art, title, reset, palette.illustrationPaper]);
-
   const namespace = (html: string, variant: string) => html
     .replace(/w(?:GZHCARD|empty)n/g, `${prefix}${variant}n`)
     .replaceAll('#fffef9', palette.illustrationPaper);
+
+  const liveHtml = art ? applyArtworkTexts(card.id, namespace(art.live, 'live'), card.texts) : '';
+  const printHtml = art ? applyArtworkTexts(card.id, namespace(art.print, 'print'), card.texts) : '';
+
+  useEffect(() => {
+    if (!interactive || !liveHtml || !stage.current) return;
+    return mountArtwork(stage.current, title);
+  }, [interactive, liveHtml, title, reset, palette.illustrationPaper]);
+
   const style = {
     margin: '0 0 22px', padding: '14px', color: palette.ink, background: palette.paper,
     ...frame.style,
@@ -63,14 +59,14 @@ export function CatalogInteractionCard({ card, theme, layoutStyle, interactive =
     {interactive && art && <>
       <div key={reset} ref={stage} data-interaction-preview="" data-n={card.id} data-kind={entry.kind}
         className="crayon-catalog-work" style={{ '--interaction-accent': palette.action } as CSSProperties}>
-        <div className="work" dangerouslySetInnerHTML={{ __html: namespace(art.live, 'live') }} />
+        <div className="work" dangerouslySetInnerHTML={{ __html: liveHtml }} />
         <div className="play-tools">
           {card.id >= 35 && card.id <= 39 && <button className="mini" type="button" data-catalog-play="">暂停动画</button>}
           <button className="mini" type="button" onClick={() => setReset(value => value + 1)}>重置预览</button>
         </div>
         <p style={{ fontSize: '12px', color: palette.muted, margin: '4px 0 0' }}>{interactionKinds[entry.kind]}</p>
       </div>
-      <template data-interaction-print="" dangerouslySetInnerHTML={{ __html: namespace(art.print, 'print') }} />
+      <template data-interaction-print="" dangerouslySetInnerHTML={{ __html: printHtml }} />
     </>}
     {interactive && !art && <p role="status" data-interaction-preview="" style={{ fontSize: '13px', margin: 0 }}>
       {art === null ? '互动预览加载失败，可刷新后重试。' : '正在加载互动预览…'}

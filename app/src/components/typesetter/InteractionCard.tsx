@@ -1,5 +1,12 @@
 import { useId, type KeyboardEvent } from 'react';
-import type { InteractionCardData, EditableInteractionCard } from '../../core/interactionCards';
+import {
+  DEFAULT_COMPARE_TAB_A,
+  DEFAULT_COMPARE_TAB_B,
+  DEFAULT_REVEAL_BUTTON,
+  DEFAULT_REVEAL_LABEL,
+  type EditableInteractionCard,
+  type InteractionCardData,
+} from '../../core/interactionCards';
 import { cardFrame, cardPalette } from '../../features/interactions/appearance';
 import { CatalogInteractionCard } from '../../features/interactions/CatalogInteractionCard';
 import type { LayoutStyle } from '../../core/style';
@@ -31,6 +38,12 @@ export function InteractionCard(props: {
   return <EditableCard {...props} card={props.card} />;
 }
 
+function visualWidth(text: string): number {
+  let width = 0;
+  for (const ch of text) width += ch.charCodeAt(0) > 0x7f ? 2 : 1;
+  return width;
+}
+
 function EditableCard({ card, theme, layoutStyle, interactive = true }: {
   card: EditableInteractionCard;
   theme: Theme;
@@ -45,6 +58,14 @@ function EditableCard({ card, theme, layoutStyle, interactive = true }: {
   const secondId = `${prefix}b`;
   const firstClick = `${firstId}.click`;
   const secondClick = `${secondId}.click`;
+  const buttonText = card.kind === 'reveal' ? (card.buttonText || DEFAULT_REVEAL_BUTTON) : '';
+  const answerLabel = card.kind === 'reveal' ? (card.answerLabel || DEFAULT_REVEAL_LABEL) : '';
+  const buttonWidth = visualWidth(buttonText);
+  const buttonFontSize = buttonWidth <= 20 ? 17 : buttonWidth <= 32 ? 14 : 12;
+  const tabA = card.kind === 'compare' ? (card.tabA || DEFAULT_COMPARE_TAB_A) : 'A';
+  const tabB = card.kind === 'compare' ? (card.tabB || DEFAULT_COMPARE_TAB_B) : 'B';
+  const maxTabWidth = Math.max(visualWidth(tabA), visualWidth(tabB));
+  const tabFontSize = maxTabWidth <= 12 ? 15 : maxTabWidth <= 20 ? 13 : 11;
   const answerLines = card.kind === 'reveal'
     ? card.answer.split(/\r?\n/).flatMap(line => line.match(/.{1,19}/gu) || [''])
     : [];
@@ -59,15 +80,15 @@ function EditableCard({ card, theme, layoutStyle, interactive = true }: {
           {/* Adapted from wechat-crayon-interactions sample 01 (MIT). */}
           <g visibility="hidden">
             <set attributeName="visibility" to="visible" begin={firstClick} fill="freeze" />
-            <text x="17" y="24" fill={palette.muted} fontSize="12">答案</text>
+            <text x="17" y="24" fill={palette.muted} fontSize="12">{answerLabel}</text>
             <text x="17" fill={palette.ink} fontSize="16">{answerLines.map((line, index) => <tspan key={index} x="17" y={46 + index * 23}>{line}</tspan>)}</text>
           </g>
           <g>
             <set attributeName="visibility" to="hidden" begin={firstClick} fill="freeze" />
             <rect x="10" y="10" width="340" height={height - 20} rx={radius} fill={palette.action} />
             {[22, 30, 38].map((y, index) => <path key={y} d={`M26 ${y} Q148 ${y + index * 3} 332 ${y - 1}`} stroke={palette.onAction} strokeOpacity=".24" fill="none" />)}
-            <text x="180" y={height / 2 + 10} textAnchor="middle" fill={palette.onAction} fontSize="17">点开看答案</text>
-            <rect id={firstId} x="10" y="10" width="340" height={height - 20} rx={radius} fill="transparent" role="button" tabIndex={0} aria-label="点开看答案" onKeyDown={activateOnKey} style={{ cursor: 'pointer' }} />
+            <text x="180" y={height / 2 + 6} textAnchor="middle" fill={palette.onAction} fontSize={buttonFontSize}>{buttonText}</text>
+            <rect id={firstId} x="10" y="10" width="340" height={height - 20} rx={radius} fill="transparent" role="button" tabIndex={0} aria-label={buttonText} onKeyDown={activateOnKey} style={{ cursor: 'pointer' }} />
           </g>
         </> : <>
           {/* Same-position A/B switching adapted from upstream sample 11 (MIT). */}
@@ -75,22 +96,22 @@ function EditableCard({ card, theme, layoutStyle, interactive = true }: {
             <set attributeName="visibility" to="visible" begin={colored ? secondClick : firstClick} fill="freeze" />
             <set attributeName="visibility" to="hidden" begin={colored ? firstClick : secondClick} fill="freeze" />
             <rect x={colored ? '180' : '12'} y="10" width="168" height="40" rx={radius} fill={palette.action} />
-            <text x="96" y="35" textAnchor="middle" fontSize="15" fill={colored ? palette.ink : palette.onAction}>A</text>
-            <text x="264" y="35" textAnchor="middle" fontSize="15" fill={colored ? palette.onAction : palette.ink}>B</text>
+            <text x="96" y="35" textAnchor="middle" fontSize={tabFontSize} fill={colored ? palette.ink : palette.onAction}>{tabA}</text>
+            <text x="264" y="35" textAnchor="middle" fontSize={tabFontSize} fill={colored ? palette.onAction : palette.ink}>{tabB}</text>
             {card.imageA && card.imageB
               ? <image href={colored ? card.imageB : card.imageA} x="19" y="62" width="322" height="141" preserveAspectRatio="xMidYMid meet" />
               : <InkStudy colored={colored} palette={palette} radius={radius} />}
           </g>)}
-          {[{ id: firstId, x: 12, label: `A ${card.before}` }, { id: secondId, x: 180, label: `B ${card.after}` }].map(({ id, x, label }) =>
+          {[{ id: firstId, x: 12, label: `${tabA} ${card.before}` }, { id: secondId, x: 180, label: `${tabB} ${card.after}` }].map(({ id, x, label }) =>
             <rect key={id} id={id} x={x} y="10" width="168" height="40" rx={radius} fill="transparent" role="button" tabIndex={0} aria-label={label} onKeyDown={activateOnKey} style={{ cursor: 'pointer' }} />
           )}
         </>}
       </svg>}
-      {card.kind === 'compare' && <p style={{ fontSize: '13px', margin: '6px 0 0', overflowWrap: 'anywhere' }}>A · {card.before} / B · {card.after}</p>}
+      {card.kind === 'compare' && <p style={{ fontSize: '13px', margin: '6px 0 0', overflowWrap: 'anywhere' }}>{tabA} · {card.before} / {tabB} · {card.after}</p>}
       <section data-interaction-fallback="" style={interactive ? { display: 'none' } : undefined}>
         {card.kind === 'reveal'
-          ? <p style={{ margin: '8px 0 0', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>答案：{card.answer}</p>
-          : card.imageA && card.imageB && <p style={{ margin: '8px 0 0' }}>静态查看：<a style={{ color: palette.ink, textDecoration: 'underline' }} href={card.imageA}>A 图</a>、<a style={{ color: palette.ink, textDecoration: 'underline' }} href={card.imageB}>B 图</a></p>}
+          ? <p style={{ margin: '8px 0 0', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{answerLabel}：{card.answer}</p>
+          : card.imageA && card.imageB && <p style={{ margin: '8px 0 0' }}>静态查看：<a style={{ color: palette.ink, textDecoration: 'underline' }} href={card.imageA}>{tabA} 图</a>、<a style={{ color: palette.ink, textDecoration: 'underline' }} href={card.imageB}>{tabB} 图</a></p>}
       </section>
     </section>
   );

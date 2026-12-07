@@ -455,6 +455,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
   const insertInteractionCard = (block: string) => {
     const source = latestMarkdown.current;
     const editor = editorRef.current;
+    const savedScrollTop = editor?.scrollTop ?? 0;
     const cursor = editor
       ? (editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd)
       : source.length;
@@ -466,9 +467,22 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
     setShowInteractionGallery(false);
     setPreviewTab('wechat');
     requestAnimationFrame(() => {
+      if (!editor) return;
       const position = before.length + prefix.length + block.length + 1;
-      editor?.focus();
-      editor?.setSelectionRange(position, position);
+      editor.setSelectionRange(position, position);
+      editor.focus({ preventScroll: true });
+      const lineCountBeforeCaret = (before + prefix + block).split('\n').length;
+      const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 24;
+      const paddingTop = parseFloat(getComputedStyle(editor).paddingTop) || 24;
+      const caretY = paddingTop + lineCountBeforeCaret * lineHeight;
+      let nextScrollTop = savedScrollTop;
+      if (caretY < nextScrollTop + lineHeight) {
+        nextScrollTop = Math.max(0, caretY - lineHeight * 2);
+      } else if (caretY > nextScrollTop + editor.clientHeight - lineHeight) {
+        nextScrollTop = Math.max(0, caretY - editor.clientHeight + lineHeight * 2);
+      }
+      editor.scrollTop = nextScrollTop;
+      editor.dispatchEvent(new Event('scroll'));
     });
   };
 
