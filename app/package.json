@@ -11,6 +11,8 @@
     "build:oss": "tsc -b && vite build --mode oss",
     "build:online": "tsc -b && vite build --mode online",
     "build:server": "tsc -b && vite build --mode server",
+    "poses:catalog": "node scripts/build-pose-catalog.mjs",
+    "poses:thumbs": "node scripts/render-pose-thumbs.mjs",
     "lint": "eslint .",
     "preview": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
@@ -21,13 +23,15 @@
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
     "@tailwindcss/vite": "^4.2.1",
+    "@types/three": "^0.187.0",
     "html-to-image": "^1.11.13",
     "lucide-react": "^0.577.0",
     "markdown-it": "^14.3.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.18.5",
-    "sanitize-html": "^2.18.2"
+    "sanitize-html": "^2.18.2",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.50.0",

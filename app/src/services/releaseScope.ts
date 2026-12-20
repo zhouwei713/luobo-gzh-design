@@ -1,9 +1,12 @@
-// Phase two remains available only to an explicitly enabled local development build.
-// Production output is always limited to phase one, including administrator sessions.
+// Accounts and My Articles are open in production.
+export const accountsEnabled = true;
+export const articlesEnabled = true;
+
+// Viral discovery and topics remain local-development only until phase 2B.
 export const phaseTwoEnabled = import.meta.env.DEV && import.meta.env.VITE_ENABLE_PHASE2 === 'true';
 
-// Keep account development available locally while the public release is guest-only.
-export const accountsEnabled = import.meta.env.DEV;
-
-// Diagnostics is a local development tool until real administrator access opens.
+// Cloud extras & diagnostics remain local-development only in phase 2A.
 export const diagnosticsEnabled = import.meta.env.DEV;
+export const cloudPresetsEnabled = import.meta.env.DEV;
+export const feishuEnabled = import.meta.env.DEV;
+export const serverImageUploadEnabled = import.meta.env.DEV;

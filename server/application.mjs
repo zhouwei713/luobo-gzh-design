@@ -8,13 +8,14 @@ import { IllustrationQueue } from './queue.mjs';
 import { createHtmlRenderer } from './browser.mjs';
 import { router, runIllustrationWorkflow } from './dist/backend.mjs';
 import { createArticles } from './articles/routes.mjs';
+import { createAuthMail } from './auth-mail.mjs';
 import { initializeCredentialVault } from './credential-vault.mjs';
 import { createAuthThrottle, trustedClientIp } from './auth-throttle.mjs';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webp': 'image/webp', '.mp4': 'video/mp4' };
 const CONFIG_KEYS = ['OPENAI_API_KEY', 'OPENAI_API_BASE', 'OPENAI_MODEL', 'GEMINI_API_KEY', 'GEMINI_IMAGE_MODEL', 'FEISHU_APP_ID', 'FEISHU_APP_SECRET', 'AI_MAX_INPUT_CHARS', 'AI_DAILY_QUOTA_FREE', 'AI_DAILY_QUOTA_VIP', 'AI_DAILY_QUOTA_ANONYMOUS'];
 
-export async function createApplication({ dataDir, staticDir, publicUrl, config = {}, renderHtml, queueInterval = 250, redfoxFetch }) {
+export async function createApplication({ dataDir, staticDir, publicUrl, config = {}, renderHtml, queueInterval = 250, redfoxFetch, sendMail, mailFetch }) {
   const origin = new URL(publicUrl).origin;
   if (!['http:', 'https:'].includes(new URL(publicUrl).protocol)) throw new Error('PUBLIC_URL must use HTTP or HTTPS');
   const db = openDatabase(resolve(dataDir, 'gzh.sqlite'));
@@ -36,7 +37,8 @@ export async function createApplication({ dataDir, staticDir, publicUrl, config 
   queue.start();
   const phaseTwoEnabled = config.NODE_ENV !== 'production' && config.ENABLE_PHASE2 === '1';
   const discovery = phaseTwoEnabled ? await (await import('./discovery/routes.mjs')).createDiscovery(db, env, config, redfoxFetch) : null;
-  const articles = phaseTwoEnabled ? createArticles(db, env) : null;
+  const articles = createArticles(db, env);
+  const authMail = createAuthMail(db, env, config, { sendMail, fetch: mailFetch });
   const root = resolve(staticDir);
   const maxBodyBytes = 12 * 1024 * 1024;
 
@@ -45,17 +47,17 @@ export async function createApplication({ dataDir, staticDir, publicUrl, config 
       const url = new URL(req.url, origin);
       // Ignore client supplied Host / forwarded headers when generating public URLs.
       if (url.origin !== origin) return res.writeHead(400).end();
-      // Public phase one is guest-only, including requests carrying older sessions.
-      const accountPath = /^\/api\/(?:auth|user|admin|feishu)(?:\/|$)/.test(url.pathname) || url.pathname === '/upload';
-      if (config.NODE_ENV === 'production' && accountPath) {
-        return res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ error: '账号及关联云端功能暂未开放，请使用本地排版与个人 API' }));
+      // Accounts and My Articles are open in production; cloud presets, Feishu, upload and admin remain closed.
+      const closedInProd = /^\/api\/(?:admin|feishu|user\/presets)(?:\/|$)/.test(url.pathname) || url.pathname === '/upload';
+      if (config.NODE_ENV === 'production' && closedInProd) {
+        return res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ error: '该功能暂未在生产环境开放' }));
       }
-      const phaseTwoPath = /^\/api\/(?:articles|discovery|topics)(?:\/|$)/.test(url.pathname);
-      if (phaseTwoPath && !phaseTwoEnabled) {
+      const discoveryPath = /^\/api\/(?:discovery|topics)(?:\/|$)/.test(url.pathname);
+      if (discoveryPath && !phaseTwoEnabled) {
         return res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ error: '接口不存在' }));
       }
       const clientIp = trustedClientIp(req, config);
-      if (req.method === 'POST' && ['/api/auth/register', '/api/auth/login', '/api/auth/change-password'].includes(url.pathname)) {
+      if (req.method === 'POST' && ['/api/auth/register', '/api/auth/login', '/api/auth/change-password', '/api/auth/send-code', '/api/auth/reset-password'].includes(url.pathname)) {
         const retry = await throttle(url.pathname, clientIp);
         if (retry) return res.writeHead(429, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Retry-After': String(retry), Connection: 'close' }).end(JSON.stringify({ error: '请求过于频繁，请稍后重试' }));
       }
@@ -90,7 +92,10 @@ export async function createApplication({ dataDir, staticDir, publicUrl, config 
         && loopback(requestOrigin.hostname) && requestOrigin.port === new URL(origin).port
         && (!req.headers.origin || req.headers.origin === requestOrigin.origin)
         && (!req.headers['sec-fetch-site'] || ['same-origin', 'none'].includes(req.headers['sec-fetch-site']));
-      const response = await articles?.fetch(request) ?? await discovery?.fetch(request, { localDebug }) ?? await router.fetch(request, env);
+      const response = await authMail.fetch(request, req => router.fetch(req, env))
+        ?? await articles.fetch(request)
+        ?? await discovery?.fetch(request, { localDebug })
+        ?? await router.fetch(request, env);
       const outputHeaders = Object.fromEntries(response.headers);
       outputHeaders['X-Content-Type-Options'] = 'nosniff';
       outputHeaders['Referrer-Policy'] = 'no-referrer';

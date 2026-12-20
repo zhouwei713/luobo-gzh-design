@@ -25,6 +25,12 @@ export interface Preset {
   created_at: string;
 }
 
+export interface AuthConfig {
+  emailVerificationRequired: boolean;
+  passwordResetEnabled: boolean;
+  mailConfigured: boolean;
+}
+
 const TOKEN_KEY = 'auth_token';
 const USER_KEY = 'auth_user';
 
@@ -107,21 +113,75 @@ export function getAuthToken(): string {
   return accountsEnabled ? localStorage.getItem(TOKEN_KEY) || '' : '';
 }
 
+/** Fetch auth capabilities (e.g. whether email verification is required) */
+export async function getAuthConfig(): Promise<AuthConfig> {
+  const workerUrl = getWorkerUrl();
+  if (!workerUrl) return { emailVerificationRequired: true, passwordResetEnabled: true, mailConfigured: true };
+  try {
+    const res = await fetch(`${workerUrl}/api/auth/config`);
+    if (!res.ok) return { emailVerificationRequired: true, passwordResetEnabled: true, mailConfigured: true };
+    const data = await res.json();
+    return {
+      emailVerificationRequired: Boolean(data.emailVerificationRequired),
+      passwordResetEnabled: data.passwordResetEnabled !== false,
+      mailConfigured: data.mailConfigured !== false,
+    };
+  } catch {
+    return { emailVerificationRequired: true, passwordResetEnabled: true, mailConfigured: true };
+  }
+}
+
+/** Send a 6-digit verification code for registration or password reset */
+export async function sendVerificationCode(
+  email: string,
+  purpose: 'register' | 'reset_password',
+): Promise<{ cooldownSeconds: number; expiresMinutes: number; message?: string }> {
+  const workerUrl = getWorkerUrl();
+  if (!workerUrl) throw new Error('未配置 后端地址，请在系统设置中配置 后端地址');
+
+  const res = await fetch(`${workerUrl}/api/auth/send-code`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, purpose }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '发送验证码失败');
+  return {
+    cooldownSeconds: Number(data.cooldownSeconds || 60),
+    expiresMinutes: Number(data.expiresMinutes || 10),
+    ...(typeof data.message === 'string' ? { message: data.message } : {}),
+  };
+}
+
 /** Register a new user */
-export async function register(email: string, password: string): Promise<User> {
+export async function register(email: string, password: string, code?: string): Promise<User> {
   const workerUrl = getWorkerUrl();
   if (!workerUrl) throw new Error('未配置 后端地址，请在系统设置中配置 后端地址');
 
   const res = await fetch(`${workerUrl}/api/auth/register`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, ...(code ? { code } : {}) }),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || '注册失败');
 
   saveAuthState(data.token, data.user);
   return data.user as User;
+}
+
+/** Reset password using an email verification code */
+export async function resetPassword(email: string, code: string, newPassword: string): Promise<void> {
+  const workerUrl = getWorkerUrl();
+  if (!workerUrl) throw new Error('未配置 后端地址，请在系统设置中配置 后端地址');
+
+  const res = await fetch(`${workerUrl}/api/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, code, newPassword }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '重置密码失败');
 }
 
 /** Login an existing user */
@@ -171,16 +231,16 @@ export async function fetchPresets(): Promise<Preset[]> {
   });
   if (!res.ok) return [];
   const data = await res.json();
-  return (data.presets || []).map((p: any) => ({
+  return (data.presets || []).map((p: Record<string, unknown>) => ({
     ...p,
     theme: typeof p.theme === 'string' ? JSON.parse(p.theme) : p.theme,
     layout_style: typeof p.layout_style === 'string' ? JSON.parse(p.layout_style) : p.layout_style,
     image_style: typeof p.image_style === 'string' ? JSON.parse(p.image_style) : p.image_style,
-  }));
+  })) as Preset[];
 }
 
 /** Save a new preset */
-export async function savePreset(name: string, theme: any, layoutStyle: any, imageStyle: any): Promise<string> {
+export async function savePreset(name: string, theme: unknown, layoutStyle: unknown, imageStyle: unknown): Promise<string> {
   const workerUrl = getWorkerUrl();
   if (!workerUrl) throw new Error('未配置 后端地址');
 

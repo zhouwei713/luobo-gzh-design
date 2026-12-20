@@ -144,10 +144,6 @@ type ParserEnv = {
 };
 
 const CUSTOM_COMPONENT_REGEX = /^<(SummaryCard|InfoCard|ScrollCard|LongImageCard|CoverCard|TocCard|AuthorCard)\b([^>]*)>([\s\S]*?)<\/\1>$/i;
-const TITLE_ATTR_REGEX = /\btitle=(?:"([^"]*)"|'([^']*)')/i;
-const HEIGHT_ATTR_REGEX = /\bheight=(?:"([^"]*)"|'([^']*)')/i;
-const COPY_ATTR_REGEX = /\bcopy=(?:"([^"]*)"|'([^']*)')/i;
-const HINT_ATTR_REGEX = /\bhint=(?:"([^"]*)"|'([^']*)')/i;
 const LIST_MARKER_REGEX = /^(?:[-*+]\s+|\d+\.\s+)/;
 const DEFAULT_SCROLL_CARD_HEIGHT = 220;
 const DEFAULT_LONG_IMAGE_CARD_HEIGHT = 360;
@@ -179,7 +175,7 @@ md.block.ruler.before(
       return true;
     }
 
-    const closingTagRegex = new RegExp(`</${openingMatch[1]}>\\s*$`, 'i');
+    const closingTagRegex = new RegExp(`</${openingMatch[1]}>`, 'i');
 
     let nextLine = startLine;
 
@@ -189,13 +185,29 @@ md.block.ruler.before(
       const lineText = state.src.slice(lineStart, lineEnd);
       nextLine++;
 
-      if (closingTagRegex.test(lineText)) {
-        if (silent) return false;
+      const closeMatch = closingTagRegex.exec(lineText);
+      if (closeMatch) {
+        if (silent) return true;
 
+        const closeEnd = closeMatch.index + closeMatch[0].length;
+        const trailing = lineText.slice(closeEnd).trim();
         state.line = nextLine;
+
         const token = state.push('html_block', '', 0);
         token.map = [startLine, nextLine];
-        token.content = state.getLines(startLine, nextLine, state.blkIndent, true);
+        token.content = trailing
+          ? (nextLine - 1 > startLine ? state.getLines(startLine, nextLine - 1, state.blkIndent, true) : '') + lineText.slice(0, closeEnd)
+          : state.getLines(startLine, nextLine, state.blkIndent, true);
+
+        if (trailing) {
+          const pOpen = state.push('paragraph_open', 'p', 1);
+          pOpen.map = [nextLine - 1, nextLine];
+          const inline = state.push('inline', '', 0);
+          inline.content = trailing;
+          inline.map = [nextLine - 1, nextLine];
+          inline.children = [];
+          state.push('paragraph_close', 'p', -1);
+        }
         return true;
       }
     }
@@ -218,11 +230,21 @@ function renderCodeLines(code: string): string {
     .join('<br/>');
 }
 
+const PLAIN_TEXT_FENCE_INFO = /^(?:|plain\s*text|plaintext|plain|text|txt|prompt)$/i;
+
 // ScrollCard renders nested Markdown directly, so its fences bypass the top-level CodeBlock component.
 for (const type of ['fence', 'code_block'] as const) {
   const renderDefault = md.renderer.rules[type]!;
   md.renderer.rules[type] = (tokens, index, options, env: ParserEnv, renderer) => {
     if (!env?.scrollCard) return renderDefault(tokens, index, options, env, renderer);
+    if (type === 'fence' && PLAIN_TEXT_FENCE_INFO.test(tokens[index].info.trim())) {
+      const normalized = tokens[index].content.replace(/\r\n?/g, '\n').replace(/\n$/, '');
+      if (!normalized.trim()) return '';
+      const paragraphs = normalized.split(/\n[ \t]*\n+/);
+      return paragraphs
+        .map((paragraph, i) => `<p style="margin:${i < paragraphs.length - 1 ? '0 0 12px' : '0'};line-height:1.8;white-space:normal;word-break:break-word">${renderCodeLines(paragraph)}</p>\n`)
+        .join('');
+    }
     return '<section style="margin:0;padding:0;line-height:1.75;white-space:normal;word-break:break-all">'
       + '<code style="font-family:monospace;font-size:13px;white-space:normal;word-break:break-all">'
       + renderCodeLines(tokens[index].content)
@@ -257,9 +279,11 @@ function extractMarkdownImages(content: string, env: ParserEnv) {
 }
 
 function readAttr(rawAttrs: string, name: string): string | undefined {
-  const match = rawAttrs.match(new RegExp(`(?:^|\\s)${name}=(?:"([^"]*)"|'([^']*)')`, 'i'));
+  const match = rawAttrs.match(
+    new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|“([^”]*)”|‘([^’]*)’|([^\\s"'“”‘’>]+))`, 'i'),
+  );
   if (!match) return undefined;
-  return (match[1] ?? match[2] ?? '').trim();
+  return (match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? '').trim();
 }
 
 function renderAttr(rawAttrs: string, name: string, env: ParserEnv): string {
@@ -272,25 +296,20 @@ function parseCustomComponent(content: string, env: ParserEnv): BlockComponent |
   if (!match) return null;
 
   const [, componentName, rawAttrs, rawBody] = match;
-  const titleMatch = rawAttrs.match(TITLE_ATTR_REGEX);
-  const title = (titleMatch?.[1] ?? titleMatch?.[2] ?? '').trim();
+  const normalizedName = componentName.toLowerCase();
+  const title = readAttr(rawAttrs, 'title') ?? '';
   const body = rawBody.trim();
 
-  if (componentName === 'ScrollCard') {
-    const heightMatch = rawAttrs.match(HEIGHT_ATTR_REGEX);
-    const rawHeight = (heightMatch?.[1] ?? heightMatch?.[2] ?? '').trim().replace(/px$/i, '');
+  if (normalizedName === 'scrollcard') {
+    const rawHeight = (readAttr(rawAttrs, 'height') ?? '').replace(/px$/i, '');
     const parsedHeight = Number(rawHeight);
     const height = rawHeight && Number.isFinite(parsedHeight)
       ? Math.min(360, Math.max(140, Math.round(parsedHeight)))
       : DEFAULT_SCROLL_CARD_HEIGHT;
-    const copyMatch = rawAttrs.match(COPY_ATTR_REGEX);
-    const copyMode = (copyMatch?.[1] ?? copyMatch?.[2] ?? '').trim().toLowerCase() === 'expand'
+    const copyMode = (readAttr(rawAttrs, 'copy') ?? '').toLowerCase() === 'expand'
       ? 'expand'
       : 'scroll';
-    const hintMatch = rawAttrs.match(HINT_ATTR_REGEX);
-    const hint = hintMatch
-      ? (hintMatch[1] ?? hintMatch[2] ?? '').trim()
-      : undefined;
+    const hint = readAttr(rawAttrs, 'hint');
 
     return {
       id: Math.random().toString(36).substring(7),
@@ -300,21 +319,16 @@ function parseCustomComponent(content: string, env: ParserEnv): BlockComponent |
     };
   }
 
-  if (componentName === 'LongImageCard') {
-    const heightMatch = rawAttrs.match(HEIGHT_ATTR_REGEX);
-    const rawHeight = (heightMatch?.[1] ?? heightMatch?.[2] ?? '').trim().replace(/px$/i, '');
+  if (normalizedName === 'longimagecard') {
+    const rawHeight = (readAttr(rawAttrs, 'height') ?? '').replace(/px$/i, '');
     const parsedHeight = Number(rawHeight);
-    const height = Number.isFinite(parsedHeight)
+    const height = rawHeight && Number.isFinite(parsedHeight)
       ? Math.min(720, Math.max(240, Math.round(parsedHeight)))
       : DEFAULT_LONG_IMAGE_CARD_HEIGHT;
-    const copyMatch = rawAttrs.match(COPY_ATTR_REGEX);
-    const copyMode = (copyMatch?.[1] ?? copyMatch?.[2] ?? '').trim().toLowerCase() === 'scroll'
+    const copyMode = (readAttr(rawAttrs, 'copy') ?? '').toLowerCase() === 'scroll'
       ? 'scroll'
       : 'expand';
-    const hintMatch = rawAttrs.match(HINT_ATTR_REGEX);
-    const hint = hintMatch
-      ? (hintMatch[1] ?? hintMatch[2] ?? '').trim()
-      : undefined;
+    const hint = readAttr(rawAttrs, 'hint');
     const images = extractMarkdownImages(body, env);
 
     return {
@@ -325,7 +339,7 @@ function parseCustomComponent(content: string, env: ParserEnv): BlockComponent |
     };
   }
 
-  if (componentName === 'CoverCard') {
+  if (normalizedName === 'covercard') {
     return {
       id: Math.random().toString(36).substring(7),
       type: 'cover_card',
@@ -339,7 +353,7 @@ function parseCustomComponent(content: string, env: ParserEnv): BlockComponent |
     };
   }
 
-  if (componentName === 'TocCard') {
+  if (normalizedName === 'toccard') {
     // 不写条目时留空，parseMarkdownToJSON 收尾时用全文二级标题补齐
     const items = body
       .split(/\r?\n/)
@@ -354,7 +368,7 @@ function parseCustomComponent(content: string, env: ParserEnv): BlockComponent |
     };
   }
 
-  if (componentName === 'AuthorCard') {
+  if (normalizedName === 'authorcard') {
     const ctaRaw = readAttr(rawAttrs, 'cta');
     return {
       id: Math.random().toString(36).substring(7),
@@ -369,7 +383,7 @@ function parseCustomComponent(content: string, env: ParserEnv): BlockComponent |
     };
   }
 
-  if (componentName === 'InfoCard') {
+  if (normalizedName === 'infocard') {
     return {
       id: Math.random().toString(36).substring(7),
       type: 'info_card',

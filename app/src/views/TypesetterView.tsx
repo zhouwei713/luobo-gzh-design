@@ -45,7 +45,7 @@ import { Preview } from '../components/preview/Preview';
 import { buildWechatCopyRoot, copyWechatArticle } from '../core/wechatExport';
 import { DevIdentitySwitcher } from '../components/ui/DevIdentitySwitcher';
 import { api as discoveryApi } from '../features/discovery/api';
-import {accountsEnabled,phaseTwoEnabled} from '../services/releaseScope';
+import {accountsEnabled,articlesEnabled,cloudPresetsEnabled,feishuEnabled,phaseTwoEnabled} from '../services/releaseScope';
 import { HeaderMenu } from '../components/ui/HeaderMenu';
 import { InputPromptModal } from '../components/ui/InputPromptModal';
 import { ToastStack, type ToastItem, type ToastTone } from '../components/ui/ToastStack';
@@ -298,7 +298,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
-  const canUseCloudPresets = isRealAuth && Boolean(authUser);
+  const canUseCloudPresets = cloudPresetsEnabled && isRealAuth && Boolean(authUser);
   const canChangePassword = isRealAuth && Boolean(authUser);
   const currentStyleSelection = {
     themeId: activeTheme.id,
@@ -1241,7 +1241,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
           </div>
 
           <div className="flex items-center border-l border-gray-200 pl-4"><StyleSchemeControl {...schemeControlProps} /></div>
-          {accountsEnabled && (          <div className="flex items-center space-x-2 border-l border-gray-200 pl-4">
+          {cloudPresetsEnabled && (          <div className="flex items-center space-x-2 border-l border-gray-200 pl-4">
             <select
               className="w-36 cursor-pointer rounded-md border-none bg-gray-50 px-2 py-1 text-sm font-medium text-emerald-700 outline-none focus:ring-1 focus:ring-emerald-500"
               defaultValue=""
@@ -1276,7 +1276,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
         </div>
 )}
         actions={(<>
-          {phaseTwoEnabled && <ArticleControls markdown={markdown} owner={draftOwner} accountOwner={accountOwner} onLogin={() => {
+          {articlesEnabled && <ArticleControls markdown={markdown} owner={draftOwner} accountOwner={accountOwner} onLogin={() => {
             if (!saveDraft(latestMarkdown.current, draftOwner)) { pushToast('error', '草稿保存失败', '请先导出正文，再登录。'); return; }
             navigate('/login', { state: { from: '/' } });
           }} onLoad={(text,article) => {
@@ -1401,11 +1401,11 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
                 本地
               </button>
               <button
-                onClick={() => accountsEnabled ? setShowFeishuSidebar(true) : pushToast('info','飞书导入后续开放','当前可使用本地文件导入。')}
+                onClick={() => feishuEnabled ? setShowFeishuSidebar(true) : pushToast('info','飞书导入后续开放','当前可使用本地文件导入。')}
                 className="flex items-center rounded-md bg-emerald-50 px-2.5 py-1 text-emerald-600 transition-colors hover:bg-emerald-100 hover:text-emerald-700"
               >
                 <Cloud className="mr-1 h-3.5 w-3.5" />
-                {accountsEnabled?'飞书':'飞书 · 后续开放'}
+                {feishuEnabled?'飞书':'飞书 · 后续开放'}
               </button>
               <button
                 onClick={() => setShowCheatsheet(true)}
@@ -1731,7 +1731,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
         /></LazyTool>
       )}
       {confirmation}
-      {accountsEnabled && showFeishuSidebar && <LazyTool onClose={() => setShowFeishuSidebar(false)}><FeishuSidebar
+      {feishuEnabled && showFeishuSidebar && <LazyTool onClose={() => setShowFeishuSidebar(false)}><FeishuSidebar
         open={showFeishuSidebar}
         onClose={() => setShowFeishuSidebar(false)}
         onImport={(title, md) => handleExternalImport(title, md, 'feishu')}

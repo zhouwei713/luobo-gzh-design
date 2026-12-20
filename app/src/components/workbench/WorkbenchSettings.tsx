@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {UiSkinControl} from './UiSkinControl';
 import {ApiConnectionTest} from '../ui/ApiConnectionTest';
-import {accountsEnabled} from '../../services/releaseScope';
+import {serverImageUploadEnabled} from '../../services/releaseScope';
 import {isLocalOssDevelopment} from '../../services/localDevelopment';
 import {readPersonalAI} from '../../services/personalAISettings';
 import {loadImageGenerationSettings,saveImageGenerationSettings} from '../../services/imageGeneration';
@@ -174,7 +174,7 @@ export function WorkbenchSettings({onClose,children}:{onClose:()=>void;children?
           </div>
 
           {uploadMode === 'r2' && import.meta.env.VITE_API_SAME_ORIGIN === 'true' && (
-            <p className="text-sm text-gray-500">{accountsEnabled?'图片保存到当前服务器，登录后即可上传。':'服务器图片上传后续开放，当前可使用其他图床或图片链接。'}</p>
+            <p className="text-sm text-gray-500">{serverImageUploadEnabled?'图片保存到当前服务器，登录后即可上传。':'服务器图片上传后续开放，当前可使用其他图床或图片链接。'}</p>
           )}
           {uploadMode === 'r2' && import.meta.env.VITE_API_SAME_ORIGIN !== 'true' && (
             <>

@@ -1,51 +1,31 @@
-# 一期生产发布范围
+# 生产发布范围（二期 A：账号 + 我的文章）
 
 更新：2026-12-07。当前源码与公网部署的核对见[项目交接](HANDOFF.md)。
 
-一期开放文章排版、主题和皮肤、全屏、Markdown 导入、个人 API 与文字 AI 排版、公众号复制、X Thread／X Article 预览与复制、图片链接管理、互动卡片和视频对比工具。登录、注册与用户中心保留“后续开放”入口，直接访问对应地址也显示规划页。个人 API 无需登录即可配置。
+当前生产构建开放以下能力：
+- 一期全部能力：文章排版、主题和皮肤、全屏、Markdown 导入、个人 API 与文字 AI 排版、公众号复制、X Thread／X Article 预览与复制、图片链接管理、互动卡片和视频对比工具。
+- 二期 A：账号体系（邮箱 6 位数字验证码注册、登录、忘记密码重置、7 天会话、修改密码、用户中心）与「我的文章」（云端保存、更新、另存、搜索分页、重命名、删除、409 版本冲突保护及按账号隔离的本机草稿）。
 
 图片导出、AI 封面、AI 配图和生图 API 设置仅在本地 OSS 调测显示。
 
-2026-11-18：顶部统一使用“排版方案”入口，面板内分为“精选方案”和“我的方案”，预览栏不再重复显示入口。本机方案无需登录，复用现有数据，支持改名、编辑、删除与JSON迁移；云端预设继续后续开放。图片导出、配图面板和视频对比等按需加载，见[本机预设](LOCAL_PRESETS.md)与[资源验证](STARTUP_OPTIMIZATION.md)。
+云端预设、飞书导入、服务器图床上传（`/upload`）以及「爆文发现、我的选题」继续保持暂未开放：
+- 侧栏与手机导航保留「爆文发现、我的选题」入口并标注“后续实现”，访问 `/discovery`、`/topics`、`/topics/:id`、`/feishu/callback` 展示规划页。
+- 「配置与诊断」仅供本地开发，生产构建不包含控制台模块，访问 `/admin` 返回排版首页。
 
-同日增加“草稿备份”：手动保存、每分钟内容变化版本、恢复确认与恢复前留档，以及JSON文件导入导出。历史最多20版、约2MB，不要求登录；清理站点数据前须自行导出，不能代替跨设备同步，见[草稿说明](LOCAL_DRAFTS.md)。
+## 前端隔离（`releaseScope.ts`）
 
-账号仅在本地开发环境启用。生产服务拒绝auth、user、admin、feishu接口与服务器图片上传，旧登录凭证也不能绕过限制。已有用户数据、登录凭证存储和账号分区的本机草稿保留，前端忽略旧登录状态，不自动查询用户信息。飞书导入、云端预设及服务器图床随账号功能后续开放；本地导入、图片链接替换和其他图床仍可使用。
+- `accountsEnabled = true`、`articlesEnabled = true`：登录/注册、用户中心与「我的文章」在生产开放。
+- `phaseTwoEnabled = import.meta.env.DEV && import.meta.env.VITE_ENABLE_PHASE2 === 'true'`：爆文发现与我的选题在所有生产构建中强制关闭。
+- `diagnosticsEnabled`、`cloudPresetsEnabled`、`feishuEnabled`、`serverImageUploadEnabled` 仅在 `import.meta.env.DEV` 启用，生产构建中关闭且不发起 `/api/user/presets`、`/api/feishu/*`、`/api/admin/*`、`/upload` 请求。
 
-“我的文章、爆文发现、我的选题”均属于后续开放功能。三个入口在生产中保留并标注“后续实现”，点击显示规划说明，不能进入实际管理页面；文章管理等待账号体系完善后开放。RedFox采集、AI选题简报及会员平台API继续保留为后续开发能力。
+## Node 隔离（`application.mjs`）
 
-## 前端隔离
-
-“配置与诊断”仅在本地开发显示，生产构建不包含控制台页面模块。桌面与手机导航均不显示该入口，直接访问/admin返回排版首页；旧管理员本机身份也不能绕过。个人API、连接测试、皮肤和图片选项仍通过工作台设置使用，服务端/api/admin接口继续拒绝生产访问。后续账号开放后，再通过真实管理员权限开放管理后台。
-
-releaseScope.ts仅在DEV且VITE_ENABLE_PHASE2=true时启用二期。所有生产构建都关闭，即使错误传入true也不开放。app/.env.server、.env.online显式false；.env.oss的true仅供npm run dev。
-
-- 侧栏与手机导航保留三个入口，并展示“后续实现”。底部不推荐未开放的内容库。
-- /articles、/discovery、/topics及/topics/:id在生产展示规划页，游客和管理员看到相同的开放状态。
-- ResearchView和ArticlesView只在二期开启时加载真实页面；生产不挂载ArticleControls云端保存组件。
-- 正文保留本浏览器自动保存、复制和本地导出。登录和用户中心文案不再承诺文章已跨设备保存。
-- 一期不自动请求/api/articles或二期数据，不探测/api/discovery/local-session。
-
-## Node隔离
-
-仅NODE_ENV不为production且ENABLE_PHASE2=1时初始化二期模块。默认关闭；production下即使ENABLE_PHASE2=1也关闭。
-
-未启用时/api/articles、/api/discovery及/api/topics整组接口返回404，管理员也不例外；不初始化文章管理和二期表，不恢复采集任务。已有文章、二期表和内容保留，不删除。公开图片读取及基础健康检查接口继续运行，生产账号相关接口返回403。
-
-server/.env.example默认ENABLE_PHASE2=0。不要在生产服务器通过切换NODE_ENV绕过发布范围。
-
-## 本地二期开发
-
-先完成server依赖安装和构建，再在app目录执行npm run dev。OSS开发配置VITE_ENABLE_PHASE2=true，Vite本地插件按该开关启动二期后端，仅限回环访问。真实付费采集仍要求登录管理员，免登录调测不能调用供应商付费服务。
-
-单独npm run dev:local仅启动开发后端，需要搭配开发前端才能看见二期；它不会使已构建的一期前端开放二期。可通过LOCAL_DEBUG_PORT和DATA_DIR指定独立端口及测试库。
+- `/api/auth/*`（含 `/api/auth/config`、`/api/auth/send-code`、`/api/auth/register`、`/api/auth/reset-password`、`/api/auth/login`、`/api/auth/logout`、`/api/auth/change-password`）、`/api/user/info` 与 `/api/articles/*` 在生产启用。
+- `NODE_ENV=production` 下，注册强制校验 6 位邮箱验证码；发信支持 `MAIL_PROVIDER=resend`（Resend HTTP API）或 `smtp`（通用 SMTPS/STARTTLS，兼容阿里云 DirectMail / 腾讯云 SES / Brevo / 常见邮箱）。
+- `NODE_ENV=production` 下，`/api/admin/*`、`/api/feishu/*`、`/api/user/presets` 与 `/upload` 返回 `403`；`/api/discovery/*` 与 `/api/topics/*` 在未开启二期时返回 `404`（既有库表数据保留不删除）。
 
 ## 验证
 
-release-scope.test.mjs覆盖生产标志不可绕过、游客与旧管理员接口限制、生产账号接口关闭、本地开发账号继续工作以及关闭时不建二期表。release-scope-browser.mjs检查桌面、手机、游客、旧管理员、规划入口及直接路由，包括登录、注册与用户中心。浏览器测试使用临时数据库，无真实供应商调用。
-
-生产构建执行app中的npm run build:server，后端在server中npm run build。完整命令和执行用户见[部署指南](SELF_HOSTED.md)。构建与本地测试不代表服务器已更新，公网部署后仍须验收。
-
-规划展示调整后须使用对应新浏览器报告验收，不沿用之前“隐藏入口、直接路由重定向”的断言。开发模式保留真实文章管理与二期流程，生产仅显示规划，既有数据不删除。
-
-本次修正已通过生产构建、42项服务端测试、目标文件lint和Chrome验收：游客与管理员在桌面及手机均看到三个规划入口，直接URL展示规划页，不自动请求文章管理或二期接口；个人API仍可使用。开发模式文章管理回归通过，付费调用为0。
+- `server/test/auth-mail.test.mjs`：覆盖 Resend API、真实本地 Mock SMTP 协议握手、console 模式、验证码冷却/错5次作废/防重放、忘记密码重置及 IP 限流。
+- `server/test/release-scope.test.mjs` 与 `release-scope-browser.mjs`：覆盖生产开关边界、403/404 隔离、桌面与 390px 手机规划入口。
+- `server/test/account-articles-prod-browser.mjs`：在 `NODE_ENV=production` 下用 Chrome 端到端验证注册验证码 → 登录 → 恢复草稿 → 保存/管理我的文章 → 忘记密码重置 → 新密码登录。

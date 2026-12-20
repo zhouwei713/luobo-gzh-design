@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {toWechatCompatibleHtml} from '../../app/src/core/wechatCompat.ts';
+import {toWechatCompatibleHtml,validateWechatHtml} from '../../app/src/core/wechatCompat.ts';
 import {parseMarkdownToJSON} from '../../app/src/core/parser.ts';
 import {interactionMarkdown} from '../../app/src/core/interactionCards.ts';
 import {TYPEWRITER_KEY,applyArtworkTexts,extractArtworkTextSlots} from '../../app/src/features/interactions/artworkText.ts';
@@ -58,4 +58,26 @@ test('artworkText extracts slots, applies safe replacements, scales long text, a
  const replaced37=applyArtworkTexts(37,card37Html,{[TYPEWRITER_KEY]:'写给具体读者','轻点重播':'重新播放'});
  assert.ok(replaced37.includes('<text>写</text><text>给</text><text>具</text><text>体</text><text>读</text><text>者</text><text></text>'));
  assert.ok(replaced37.includes('重新播放'));
+});
+test('ScrollCard renders Plain Text fences as paragraphs without nested code or section',()=>{
+ const [card]=parseMarkdownToJSON('<ScrollCard title="45 秒完整提示词" height="360">\n```Plain Text\n【画幅】<tag>第一行</tag>\n第二行\n\n【参考绑定】第二段\n```\n</ScrollCard>');
+ assert.equal(card.type,'scroll_card');
+ assert.doesNotMatch(card.content,/<(?:code|pre|section)\b/);
+ assert.match(card.content,/<p style="[^"]*margin:\s*0 0 12px[^"]*">【画幅】&lt;tag&gt;第一行&lt;\/tag&gt;<br\s*\/?>第二行<\/p>/);
+ assert.match(card.content,/<p style="[^"]*margin:\s*0[^"]*">【参考绑定】第二段<\/p>/);
+ const compatible=toWechatCompatibleHtml(`<section style="max-height:360px;overflow-y:auto">${card.content}</section>`);
+ const errors=validateWechatHtml(compatible).filter(issue=>issue.level==='error');
+ assert.deepEqual(errors,[]);
+});
+test('ScrollCard handles missing blank lines, case, full-width/unquoted attrs, trailing text, and prompt fences',()=>{
+ const noBlank=parseMarkdownToJSON('上一行正文\n<ScrollCard title="提示词" height="360">\n内容\n</ScrollCard>');
+ assert.deepEqual(noBlank.map(b=>b.type),['paragraph','scroll_card']);
+ const [lower]=parseMarkdownToJSON('<scrollcard height=360 title=“测试标题”>\n```prompt\n第一段\n\n第二段\n```\n</scrollcard> 补充说明');
+ const withTrailing=parseMarkdownToJSON('<scrollcard height=360 title=“测试标题”>\n```prompt\n第一段\n\n第二段\n```\n</scrollcard> 补充说明');
+ assert.equal(lower.type,'scroll_card');
+ assert.equal(lower.metadata.height,360);
+ assert.equal(lower.metadata.title,'测试标题');
+ assert.doesNotMatch(lower.content,/<(?:code|section)\b/);
+ assert.deepEqual(withTrailing.map(b=>b.type),['scroll_card','paragraph']);
+ assert.equal(withTrailing[1].content,'补充说明');
 });

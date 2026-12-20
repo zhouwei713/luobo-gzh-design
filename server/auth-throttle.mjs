@@ -12,6 +12,8 @@ export function createAuthThrottle(db){
   '/api/auth/register':{limit:10,seconds:3600},
   '/api/auth/login':{limit:60,seconds:600},
   '/api/auth/change-password':{limit:20,seconds:600},
+  '/api/auth/send-code':{limit:15,seconds:600},
+  '/api/auth/reset-password':{limit:15,seconds:600},
  };
  return async(path,ip)=>{
   const policy=policies[path];if(!policy)return null;

@@ -12,7 +12,7 @@ export function localDiscoveryPlugin(options: { dataDir?: string } = {}): Plugin
     configureServer(server) {
       let application: Promise<LocalApplication> | undefined;
       const backendRoot = resolve(server.config.root, '../server');
-      server.watcher.add([resolve(backendRoot, 'discovery'), resolve(backendRoot, 'topics'), resolve(backendRoot, 'articles'), resolve(backendRoot, 'application.mjs')]);
+      server.watcher.add([resolve(backendRoot, 'discovery'), resolve(backendRoot, 'topics'), resolve(backendRoot, 'articles'), resolve(backendRoot, 'application.mjs'), resolve(backendRoot, 'auth-mail.mjs'), resolve(backendRoot, 'mail.mjs')]);
       server.watcher.on('change', path => {
         if (path.startsWith(backendRoot) && /\.(mjs|sql)$/.test(path)) {
           const previous = application; application = undefined;
@@ -34,6 +34,17 @@ export function localDiscoveryPlugin(options: { dataDir?: string } = {}): Plugin
               dataDir: options.dataDir || process.env.GZH_LOCAL_DATA_DIR || resolve(server.config.root, '../server/data'), staticDir: resolve(server.config.root, 'dist'),
               publicUrl: `http://${host}`, config: {
                 NODE_ENV: 'development', LOCAL_DISCOVERY_DEBUG: '1', ENABLE_PHASE2: server.config.env.VITE_ENABLE_PHASE2 === 'true' ? '1' : '0',
+                MAIL_PROVIDER: process.env.MAIL_PROVIDER || 'console',
+                REQUIRE_EMAIL_VERIFICATION: process.env.REQUIRE_EMAIL_VERIFICATION ?? '1',
+                ...(process.env.MAIL_FROM ? { MAIL_FROM: process.env.MAIL_FROM } : {}),
+                ...(process.env.RESEND_API_KEY ? { RESEND_API_KEY: process.env.RESEND_API_KEY } : {}),
+                ...(process.env.SMTP_HOST ? {
+                  SMTP_HOST: process.env.SMTP_HOST,
+                  SMTP_PORT: process.env.SMTP_PORT,
+                  SMTP_SECURE: process.env.SMTP_SECURE,
+                  SMTP_USER: process.env.SMTP_USER,
+                  SMTP_PASS: process.env.SMTP_PASS,
+                } : {}),
                 ...(process.env.REDFOX_KEYWORD_COLLECTION === '1' ? {
                   REDFOX_KEYWORD_COLLECTION: '1', REDFOX_API_KEY: process.env.REDFOX_API_KEY,
                   REDFOX_DAILY_REQUEST_LIMIT: process.env.REDFOX_DAILY_REQUEST_LIMIT ?? '1',

@@ -5,13 +5,14 @@ import LoginView from './views/LoginView';
 import AccountView from './views/AccountView';
 import PlannedFeatureView from './views/PlannedFeatureView';
 import FeishuCallbackView from './views/FeishuCallbackView';
-import {accountsEnabled,diagnosticsEnabled,phaseTwoEnabled} from './services/releaseScope';
+import {accountsEnabled,articlesEnabled,diagnosticsEnabled,feishuEnabled,phaseTwoEnabled} from './services/releaseScope';
 import {useDraftOwner,useTopicDraftOwner} from './services/useDraftOwner';
 import {readTopicDraft,topicDraftScope} from './services/topicDraft';
 
 const VideoCompareView = lazy(() => import('./views/VideoCompareView'));
+const PoseLibraryView = lazy(() => import('./features/poses/PoseLibraryView'));
 const ResearchView = phaseTwoEnabled ? lazy(() => import('./features/discovery/ResearchView')) : null;
-const ArticlesView = phaseTwoEnabled ? lazy(() => import('./features/articles/ArticlesView')) : null;
+const ArticlesView = articlesEnabled ? lazy(() => import('./features/articles/ArticlesView')) : null;
 const AdminView = diagnosticsEnabled ? lazy(() => import('./views/AdminView')) : null;
 
 function TypesetterRoute({owner}:{owner:string}){
@@ -45,8 +46,9 @@ export default function App() {
         <Route path="/account" element={accountsEnabled ? <AccountView key={owner}/> : <PlannedFeatureView feature="account" />} />
         <Route path="/articles" element={ArticlesView ? <Suspense fallback={null}><ArticlesView key={owner}/></Suspense> : <PlannedFeatureView feature="articles" />} />
         <Route path="/admin" element={AdminView ? <Suspense fallback={null}><AdminView /></Suspense> : <Navigate to="/" replace />} />
-        <Route path="/feishu/callback" element={accountsEnabled ? <FeishuCallbackView /> : <PlannedFeatureView feature="account" />} />
+        <Route path="/feishu/callback" element={feishuEnabled ? <FeishuCallbackView /> : <PlannedFeatureView feature="feishu" />} />
         <Route path="/video-compare" element={<Suspense fallback={<p role="status">正在加载视频对比…</p>}><VideoCompareView /></Suspense>} />
+        <Route path="/poses" element={<Suspense fallback={<p role="status">正在加载姿势参考库…</p>}><PoseLibraryView /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>
