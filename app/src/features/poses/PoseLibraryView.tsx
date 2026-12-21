@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
@@ -12,7 +11,6 @@ import {
   Link2,
   Pencil,
   RotateCcw,
-  ScanLine,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -22,7 +20,8 @@ import {
   X,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { ToolHeader } from '../../components/tools/ToolHeader';
 import {
   facets,
   posePrompt,
@@ -710,23 +709,18 @@ export default function PoseLibraryView() {
 
   return (
     <main className="pose-library">
-      <header className="pose-header">
-        <div className="pose-inner pose-header-row">
-          <Link to="/" className="pose-back">
-            <ArrowLeft size={16} /> 工作台
-          </Link>
-          <span className="pose-header-label">
-            <ScanLine size={18} /> 姿势参考库 · 3D 哑光素模
-          </span>
+      <ToolHeader
+        activeTool="poses"
+        actions={
           <button
             type="button"
-            className="pose-header-studio-btn"
+            className="tool-header-primary-btn"
             onClick={() => openStudio(null)}
           >
             <Sparkles size={14} /> 3D 自由调姿工坊
           </button>
-        </div>
-      </header>
+        }
+      />
 
       <div className="pose-inner">
         <section className="pose-hero" aria-labelledby="pose-title">

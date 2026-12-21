@@ -1,25 +1,21 @@
 .hc-page {
-  --hc-bg: #f4f2ed;
-  --hc-panel: #fffcf5;
-  --hc-panel-soft: #f9f5eb;
-  --hc-ink: #171a16;
-  --hc-muted: #6b705f;
-  --hc-line: #d9d3c4;
-  --hc-accent: #176b5f;
-  --hc-accent-dark: #0f473f;
+  --hc-bg: var(--tool-bg, #f6f5f2);
+  --hc-panel: var(--tool-surface, #ffffff);
+  --hc-panel-soft: var(--tool-soft, #f2f0eb);
+  --hc-ink: var(--tool-ink, #1a1917);
+  --hc-muted: var(--tool-muted, #6b675f);
+  --hc-line: var(--tool-line, #e5e2da);
+  --hc-accent: var(--tool-brand, #0f766e);
+  --hc-accent-dark: var(--tool-brand-dark, #0d5e58);
   --hc-blue: #1d5fa7;
-  --hc-red: #b42318;
-  --hc-shadow: 0 18px 50px rgba(36, 32, 22, 0.10);
-  --hc-radius: 8px;
+  --hc-red: var(--tool-danger, #b42318);
+  --hc-shadow: 0 12px 32px rgba(26, 25, 23, 0.06);
+  --hc-radius: 10px;
 
   min-height: 100vh;
   color: var(--hc-ink);
-  background:
-    linear-gradient(rgba(23, 26, 22, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(23, 26, 22, 0.035) 1px, transparent 1px),
-    var(--hc-bg);
-  background-size: 28px 28px;
-  font-family: "Aptos", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--hc-bg);
+  font-family: var(--tool-font, "Microsoft YaHei UI", "PingFang SC", sans-serif);
 }
 
 .hc-page *,
@@ -107,18 +103,17 @@
 .hc-shell {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  min-height: calc(100vh - 54px);
+  min-height: calc(100vh - 57px);
 }
 
 .hc-side {
   position: sticky;
-  top: 54px;
-  height: calc(100vh - 54px);
+  top: 57px;
+  height: calc(100vh - 57px);
   overflow-y: auto;
   padding: 24px 20px 32px;
   border-right: 1px solid var(--hc-line);
-  background: rgba(255, 252, 245, 0.86);
-  backdrop-filter: blur(18px);
+  background: var(--hc-panel);
 }
 
 .hc-brand {
@@ -172,9 +167,9 @@
   height: 40px;
   padding: 0 12px;
   color: var(--hc-ink);
-  background: #fffef9;
+  background: var(--hc-panel);
   border: 1px solid var(--hc-line);
-  border-radius: var(--hc-radius);
+  border-radius: 8px;
   outline: none;
   font: inherit;
   font-size: 14px;
@@ -395,11 +390,10 @@
 
 .hc-main h1 {
   margin: 0;
-  font-family: Georgia, "Times New Roman", "Songti SC", serif;
-  font-size: clamp(28px, 4vw, 48px);
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: 0;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .hc-subtitle {
@@ -443,7 +437,7 @@
   align-items: center;
   margin: 20px 0;
   padding: 12px;
-  background: rgba(255, 252, 245, 0.82);
+  background: var(--hc-panel);
   border: 1px solid var(--hc-line);
   border-radius: var(--hc-radius);
   box-shadow: var(--hc-shadow);
@@ -514,10 +508,10 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px;
   padding: 16px;
-  background: rgba(255, 252, 245, 0.92);
+  background: var(--hc-panel);
   border: 1px solid var(--hc-line);
   border-radius: var(--hc-radius);
-  box-shadow: 0 8px 26px rgba(36, 32, 22, 0.06);
+  box-shadow: 0 4px 16px rgba(26, 25, 23, 0.04);
   animation: hcRise 240ms ease both;
 }
 

@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft,
-  ArrowLeftRight,
   Copy,
   Download,
   ExternalLink,
@@ -11,6 +9,7 @@ import {
   Share2,
   Trash2,
 } from 'lucide-react';
+import { ToolHeader } from '../../components/tools/ToolHeader';
 import {
   createItemApi,
   deleteItemApi,
@@ -327,22 +326,16 @@ export default function HuchuanView() {
 
   return (
     <div className="hc-page">
-      <header className="hc-topbar-nav">
-        <div className="hc-topbar-left">
-          <Link to="/" className="hc-back">
-            <ArrowLeft size={16} /> 工作台
-          </Link>
-          <span className="hc-nav-divider" aria-hidden="true" />
-          <span className="hc-nav-title">
-            <ArrowLeftRight size={16} /> 跨端互传 · 素材中转工作台
-          </span>
-        </div>
-        {activeSpace && (
-          <button type="button" className="hc-share-btn" onClick={() => void handleShareSpaceLink()}>
-            <Share2 size={14} /> 复制空间链接
-          </button>
-        )}
-      </header>
+      <ToolHeader
+        activeTool="huchuan"
+        actions={
+          activeSpace ? (
+            <button type="button" className="tool-header-primary-btn" onClick={() => void handleShareSpaceLink()}>
+              <Share2 size={14} /> 复制空间链接
+            </button>
+          ) : undefined
+        }
+      />
 
       <div className="hc-shell">
         <aside className="hc-side">

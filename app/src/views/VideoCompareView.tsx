@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { AlertTriangle, ArrowLeft, Check, Columns2, Download, Film, Gauge, Link2, LoaderCircle, Pause, Play, Plus, RotateCcw, Rows2, Sparkles, Upload, Volume2, VolumeX, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, Check, Columns2, Download, Film, Gauge, Link2, LoaderCircle, Pause, Play, Plus, RotateCcw, Rows2, Sparkles, Upload, Volume2, VolumeX, X } from 'lucide-react';
+import { ToolHeader } from '../components/tools/ToolHeader';
 import { getShortestExportDuration } from '../features/videoCompare/layout';
 import {
   MAX_EXPORT_DURATION_SECONDS,
@@ -46,7 +46,6 @@ const clampTime = (value: number, duration: number) => {
 };
 
 function VideoCompareView() {
-  const navigate = useNavigate();
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const tracksRef = useRef<VideoTrack[]>(initialTracks);
   const exportTaskRef = useRef<VideoExportTask | null>(null);
@@ -341,23 +340,14 @@ function VideoCompareView() {
 
   return (
     <div className="video-compare-page">
-      <div className="video-compare-orbit video-compare-orbit-one" />
-      <div className="video-compare-orbit video-compare-orbit-two" />
-
-      <header className="video-compare-header">
-        <button className="video-compare-back" onClick={() => navigate('/')} type="button" aria-label="回到排版工作台">
-          <ArrowLeft size={16} />
-          <span>回到排版工作台</span>
-        </button>
-        <div className="video-compare-brand">
-          <span className="video-compare-brand-mark">02</span>
-          <span>VIDEO COMPARE LAB</span>
-        </div>
-        <div className="video-compare-header-note">
-          <span className="video-compare-live-dot" />
-          双轨同步预览
-        </div>
-      </header>
+      <ToolHeader
+        activeTool="video"
+        actions={
+          <button className="tool-header-primary-btn" onClick={handleOpenExportPanel} type="button">
+            <Download size={14} /> 导出 MP4
+          </button>
+        }
+      />
 
       <main className="video-compare-main">
         <section className="video-compare-intro">
