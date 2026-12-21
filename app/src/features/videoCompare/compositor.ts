@@ -13,13 +13,7 @@ const canvasToPng = (canvas: HTMLCanvasElement) => new Promise<Uint8Array>((reso
   }, 'image/png');
 });
 
-export async function createOverlayPng(config: VideoExportConfig): Promise<Uint8Array> {
-  const canvas = document.createElement('canvas');
-  canvas.width = config.width;
-  canvas.height = config.height;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('浏览器无法创建视频合成画布');
-
+export function drawOverlayLabels(context: CanvasRenderingContext2D, config: VideoExportConfig): void {
   const grid = calculateVideoGrid(config.tracks.length, config.layout, config.width, config.height);
   const scale = Math.max(.58, Math.min(1.2, config.width / 1920));
 
@@ -58,6 +52,16 @@ export async function createOverlayPng(config: VideoExportConfig): Promise<Uint8
     context.fillStyle = '#101713';
     context.fillText(visibleLabel, cell.x + 20 * scale + horizontalPadding, cell.y + 20 * scale + verticalPadding);
   });
+}
+
+export async function createOverlayPng(config: VideoExportConfig): Promise<Uint8Array> {
+  const canvas = document.createElement('canvas');
+  canvas.width = config.width;
+  canvas.height = config.height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('浏览器无法创建视频合成画布');
+
+  drawOverlayLabels(context, config);
 
   return canvasToPng(canvas);
 }
@@ -73,7 +77,7 @@ export function buildFfmpegArguments(config: VideoExportConfig, durationSeconds:
   const args: string[] = [];
 
   inputNames.forEach((name) => args.push('-i', name));
-  args.push('-loop', '1', '-framerate', String(config.fps), '-i', 'overlay.png');
+  args.push('-i', 'overlay.png');
 
   const filters = config.tracks.map((_, index) => {
     const cell = grid.cells[index];
@@ -89,7 +93,7 @@ export function buildFfmpegArguments(config: VideoExportConfig, durationSeconds:
   const layoutExpression = grid.cells.map((cell) => `${cell.x}_${cell.y}`).join('|');
   const inputs = config.tracks.map((_, index) => `[v${index}]`).join('');
   filters.push(`${inputs}xstack=inputs=${config.tracks.length}:layout=${layoutExpression}:fill=0x050908[stack]`);
-  filters.push(`[stack][${overlayInputIndex}:v]overlay=0:0:shortest=1:format=auto[vout]`);
+  filters.push(`[stack][${overlayInputIndex}:v]overlay=0:0:eof_action=repeat:shortest=1:format=auto[vout]`);
 
   if (audioInputIndex >= 0) {
     const audioStart = audioInputIndex === 0 ? 0 : Math.max(0, config.offsetSeconds);
@@ -114,8 +118,8 @@ export function buildFfmpegArguments(config: VideoExportConfig, durationSeconds:
   args.push(
     '-t', formatSeconds(durationSeconds),
     '-c:v', 'libx264',
-    '-preset', 'veryfast',
-    '-crf', '23',
+    '-preset', 'ultrafast',
+    '-crf', '22',
     '-pix_fmt', 'yuv420p',
   );
   if (audioInputIndex >= 0) {

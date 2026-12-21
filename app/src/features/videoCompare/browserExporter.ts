@@ -4,6 +4,7 @@ import wasmURL from '@ffmpeg/core/wasm?url';
 import { buildFfmpegArguments, createOverlayPng } from './compositor';
 import type { BrowserVideoExportRequest, VideoExportProgress, VideoExportResult } from './types';
 
+let cachedFfmpeg: FFmpegType | null = null;
 let activeFfmpeg: FFmpegType | null = null;
 
 const extensionForFile = (file: File) => {
@@ -27,7 +28,11 @@ export async function exportVideoInBrowser(
   const { fetchFile } = await import('@ffmpeg/util');
   throwIfAborted(signal);
 
-  const ffmpeg = new FFmpeg();
+  let ffmpeg = cachedFfmpeg;
+  if (!ffmpeg || !ffmpeg.loaded) {
+    ffmpeg = new FFmpeg();
+    cachedFfmpeg = ffmpeg;
+  }
   activeFfmpeg = ffmpeg;
   const inputNames = request.inputs.map((input, index) => `input-${index}.${extensionForFile(input.file)}`);
   const createdFiles = [...inputNames, 'overlay.png', 'video-compare.mp4'];
@@ -41,10 +46,13 @@ export async function exportVideoInBrowser(
     });
   };
 
+  let shouldTerminate = false;
   try {
-    onProgress({ stage: 'loading', percent: 4, message: '正在载入本地编码器' });
-    await ffmpeg.load({ coreURL, wasmURL }, { signal });
-    throwIfAborted(signal);
+    if (!ffmpeg.loaded) {
+      onProgress({ stage: 'loading', percent: 4, message: '正在载入兼容编码器（首次较慢）' });
+      await ffmpeg.load({ coreURL, wasmURL }, { signal });
+      throwIfAborted(signal);
+    }
 
     const overlay = await createOverlayPng(request.config);
     await ffmpeg.writeFile('overlay.png', overlay, { signal });
@@ -102,6 +110,7 @@ export async function exportVideoInBrowser(
       audioIncluded: request.config.audioMode === 'selected-track',
     };
   } catch (error) {
+    shouldTerminate = true;
     if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
       throw new DOMException('导出已取消', 'AbortError');
     }
@@ -115,12 +124,16 @@ export async function exportVideoInBrowser(
         // 文件可能尚未写入，继续释放编码器。
       }
     }
-    ffmpeg.terminate();
+    if (shouldTerminate) {
+      ffmpeg.terminate();
+      if (cachedFfmpeg === ffmpeg) cachedFfmpeg = null;
+    }
     if (activeFfmpeg === ffmpeg) activeFfmpeg = null;
   }
 }
 
 export function cancelBrowserVideoExport(): void {
   activeFfmpeg?.terminate();
+  if (cachedFfmpeg === activeFfmpeg) cachedFfmpeg = null;
   activeFfmpeg = null;
 }

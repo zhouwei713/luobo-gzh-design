@@ -1,4 +1,4 @@
-import { cancelBrowserVideoExport, exportVideoInBrowser } from '../features/videoCompare/browserExporter';
+import { tryExportVideoWithWebCodecs } from '../features/videoCompare/webCodecsExporter';
 import type {
   BrowserVideoExportRequest,
   VideoExportProgress,
@@ -10,16 +10,44 @@ export interface VideoExportTask {
   cancel: () => void;
 }
 
+const isAbortError = (error: unknown) =>
+  error instanceof DOMException && error.name === 'AbortError';
+
 export function startVideoExport(
   request: BrowserVideoExportRequest,
   onProgress: (progress: VideoExportProgress) => void,
 ): VideoExportTask {
   const controller = new AbortController();
+  let cancelFallback: (() => void) | null = null;
+
+  const promise = (async () => {
+    try {
+      const fastResult = await tryExportVideoWithWebCodecs(request, onProgress, controller.signal);
+      if (fastResult) return fastResult;
+    } catch (error) {
+      if (controller.signal.aborted || isAbortError(error)) {
+        throw new DOMException('导出已取消', 'AbortError');
+      }
+      // Hardware encoder failed mid-flight on this device; fall back to FFmpeg WASM cleanly.
+      console.warn('[video-export] WebCodecs hardware export unavailable, falling back to FFmpeg WASM:', error);
+    }
+
+    if (controller.signal.aborted) {
+      throw new DOMException('导出已取消', 'AbortError');
+    }
+
+    const { cancelBrowserVideoExport, exportVideoInBrowser } = await import(
+      '../features/videoCompare/browserExporter'
+    );
+    cancelFallback = cancelBrowserVideoExport;
+    return exportVideoInBrowser(request, onProgress, controller.signal);
+  })();
+
   return {
-    promise: exportVideoInBrowser(request, onProgress, controller.signal),
+    promise,
     cancel: () => {
       controller.abort();
-      cancelBrowserVideoExport();
+      cancelFallback?.();
     },
   };
 }
