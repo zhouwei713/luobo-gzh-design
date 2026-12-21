@@ -12,7 +12,7 @@ export function localDiscoveryPlugin(options: { dataDir?: string } = {}): Plugin
     configureServer(server) {
       let application: Promise<LocalApplication> | undefined;
       const backendRoot = resolve(server.config.root, '../server');
-      server.watcher.add([resolve(backendRoot, 'discovery'), resolve(backendRoot, 'topics'), resolve(backendRoot, 'articles'), resolve(backendRoot, 'application.mjs'), resolve(backendRoot, 'auth-mail.mjs'), resolve(backendRoot, 'mail.mjs')]);
+      server.watcher.add([resolve(backendRoot, 'discovery'), resolve(backendRoot, 'topics'), resolve(backendRoot, 'articles'), resolve(backendRoot, 'huchuan'), resolve(backendRoot, 'application.mjs'), resolve(backendRoot, 'auth-mail.mjs'), resolve(backendRoot, 'mail.mjs')]);
       server.watcher.on('change', path => {
         if (path.startsWith(backendRoot) && /\.(mjs|sql)$/.test(path)) {
           const previous = application; application = undefined;
@@ -22,7 +22,7 @@ export function localDiscoveryPlugin(options: { dataDir?: string } = {}): Plugin
       server.httpServer?.once('close', () => { void application?.then(app => app.close()); });
       server.middlewares.use(async (req, res, next) => {
         const path = (req.url || '').split('?')[0];
-        if (path !== '/upload' && !path.startsWith('/file/') && !path.startsWith('/api/discovery/') && path !== '/api/articles' && !path.startsWith('/api/articles/') && path !== '/api/topics' && !path.startsWith('/api/topics/') && !path.startsWith('/api/auth/') && !path.startsWith('/api/user/')) return next();
+        if (path !== '/upload' && !path.startsWith('/file/') && !path.startsWith('/api/discovery/') && path !== '/api/articles' && !path.startsWith('/api/articles/') && path !== '/api/huchuan' && !path.startsWith('/api/huchuan/') && path !== '/api/topics' && !path.startsWith('/api/topics/') && !path.startsWith('/api/auth/') && !path.startsWith('/api/user/')) return next();
         const host = req.headers.host || '';
         if (!/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(host) || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '')) {
           res.writeHead(403).end(); return;

@@ -8,6 +8,7 @@ import { IllustrationQueue } from './queue.mjs';
 import { createHtmlRenderer } from './browser.mjs';
 import { router, runIllustrationWorkflow } from './dist/backend.mjs';
 import { createArticles } from './articles/routes.mjs';
+import { createHuchuan } from './huchuan/routes.mjs';
 import { createAuthMail } from './auth-mail.mjs';
 import { initializeCredentialVault } from './credential-vault.mjs';
 import { createAuthThrottle, trustedClientIp } from './auth-throttle.mjs';
@@ -38,9 +39,11 @@ export async function createApplication({ dataDir, staticDir, publicUrl, config 
   const phaseTwoEnabled = config.NODE_ENV !== 'production' && config.ENABLE_PHASE2 === '1';
   const discovery = phaseTwoEnabled ? await (await import('./discovery/routes.mjs')).createDiscovery(db, env, config, redfoxFetch) : null;
   const articles = createArticles(db, env);
+  const huchuan = createHuchuan(db, { dataDir, config });
   const authMail = createAuthMail(db, env, config, { sendMail, fetch: mailFetch });
   const root = resolve(staticDir);
   const maxBodyBytes = 12 * 1024 * 1024;
+  const maxHuchuanBodyBytes = huchuan.maxUploadBytes + 2 * 1024 * 1024;
 
   async function handle(req, res) {
     try {
@@ -68,9 +71,14 @@ export async function createApplication({ dataDir, staticDir, publicUrl, config 
       }
       const chunks = [];
       let size = 0;
+      const bodyLimit = url.pathname.startsWith('/api/auth/')
+        ? 8192
+        : url.pathname.startsWith('/api/huchuan/')
+          ? maxHuchuanBodyBytes
+          : maxBodyBytes;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > (url.pathname.startsWith('/api/auth/') ? 8192 : maxBodyBytes)) {
+        if (size > bodyLimit) {
           res.writeHead(413, { 'Content-Type': 'application/json', Connection: 'close' }).end(JSON.stringify({ error: '请求体超过大小限制' }));
           return;
         }
@@ -94,6 +102,7 @@ export async function createApplication({ dataDir, staticDir, publicUrl, config 
         && (!req.headers['sec-fetch-site'] || ['same-origin', 'none'].includes(req.headers['sec-fetch-site']));
       const response = await authMail.fetch(request, req => router.fetch(req, env))
         ?? await articles.fetch(request)
+        ?? await huchuan.fetch(request)
         ?? await discovery?.fetch(request, { localDebug })
         ?? await router.fetch(request, env);
       const outputHeaders = Object.fromEntries(response.headers);
@@ -133,5 +142,5 @@ export async function createApplication({ dataDir, staticDir, publicUrl, config 
     if (req.method === 'HEAD') return res.end();
     await pipeline(createReadStream(path), res);
   }
-  return { handle, db, env, queue, async close() { await discovery?.close(); await queue.close(); db.close(); } };
+  return { handle, db, env, queue, huchuan, async close() { huchuan.close(); await discovery?.close(); await queue.close(); db.close(); } };
 }
