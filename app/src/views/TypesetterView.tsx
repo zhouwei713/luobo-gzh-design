@@ -456,19 +456,34 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
     const source = latestMarkdown.current;
     const editor = editorRef.current;
     const savedScrollTop = editor?.scrollTop ?? 0;
+    const isInline = !block.includes('\n') && block.startsWith('::magic[');
+    const start = editor ? editor.selectionStart : source.length;
+    const end = editor ? editor.selectionEnd : source.length;
     const cursor = editor
-      ? (editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd)
+      ? (editor.selectionDirection === 'backward' ? start : end)
       : source.length;
-    const before = source.slice(0, cursor);
-    const after = source.slice(cursor);
-    const prefix = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
-    const suffix = after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
-    replaceMarkdownWithUndo(before + prefix + block + suffix + after, '插入互动卡片');
+    const before = source.slice(0, isInline ? start : cursor);
+    const after = source.slice(isInline ? end : cursor);
+    const prefix = isInline
+      ? ''
+      : !before || before.endsWith('\n\n')
+        ? ''
+        : before.endsWith('\n')
+          ? '\n'
+          : '\n\n';
+    const suffix = isInline
+      ? ''
+      : after.startsWith('\n\n')
+        ? ''
+        : after.startsWith('\n')
+          ? '\n'
+          : '\n\n';
+    replaceMarkdownWithUndo(before + prefix + block + suffix + after, isInline ? '插入行内灵动词' : '插入互动卡片');
     setShowInteractionGallery(false);
     setPreviewTab('wechat');
     requestAnimationFrame(() => {
       if (!editor) return;
-      const position = before.length + prefix.length + block.length + 1;
+      const position = before.length + prefix.length + block.length + (isInline ? 0 : 1);
       editor.setSelectionRange(position, position);
       editor.focus({ preventScroll: true });
       const lineCountBeforeCaret = (before + prefix + block).split('\n').length;

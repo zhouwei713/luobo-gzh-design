@@ -4,6 +4,7 @@ import type { Theme } from './theme';
 import type { LayoutStyle } from './style';
 import type { EmphasisConfig } from './emphasis';
 import {sanitizeArticleHtml,safeImageUrl} from './safeHtml.ts';
+import { expandInlineMagicTokens } from './inlineMagicSvg.ts';
 import { parseInteractionCard } from './interactionCards.ts';
 
 const md = new MarkdownIt({
@@ -13,8 +14,8 @@ const md = new MarkdownIt({
 });
 const renderInline = md.renderInline.bind(md);
 const renderBlock = md.render.bind(md);
-md.renderInline = (source, env) => sanitizeArticleHtml(renderInline(source, env));
-md.render = (source, env) => sanitizeArticleHtml(renderBlock(source, env));
+md.renderInline = (source, env) => expandInlineMagicTokens(sanitizeArticleHtml(renderInline(source, env)), env?.theme?.primary);
+md.render = (source, env) => expandInlineMagicTokens(sanitizeArticleHtml(renderBlock(source, env)), env?.theme?.primary);
 
 // CommonMark 的 flanking 规则以“空格分词”为前提：`**风景。**你好` 中闭合的 `**`
 // 前面是标点、后面是汉字，会被判定为不能闭合，导致加粗失效。

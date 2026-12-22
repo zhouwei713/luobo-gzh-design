@@ -1,4 +1,5 @@
 import { safeImageUrl } from './safeHtml.ts';
+import { sanitizeWechatSvg } from './wechatSvgSanitizer.ts';
 
 export const DEFAULT_REVEAL_BUTTON = '点开看答案';
 export const DEFAULT_REVEAL_LABEL = '答案';
@@ -18,7 +19,44 @@ export type CatalogCard = {
   texts?: Record<string, string>;
 };
 
-export type InteractionCardData = EditableInteractionCard | CatalogCard;
+export type CustomSvgTemplate = 'walker' | 'follow' | 'quiz' | 'gallery' | 'progress' | 'marquee' | 'ai';
+export type CustomSvgSpeed = 'slow' | 'normal' | 'fast';
+
+export interface CustomQuizOption {
+  label: string;
+  feedback: string;
+}
+
+export interface CustomGallerySlide {
+  label: string;
+  caption: string;
+  imageUrl?: string;
+}
+
+export interface CustomProgressBar {
+  label: string;
+  value: number;
+  unit?: string;
+}
+
+export interface CustomInteractionCard {
+  kind: 'custom';
+  template: CustomSvgTemplate;
+  title: string;
+  subtitle?: string;
+  ctaText?: string;
+  badgeText?: string;
+  accentColor?: string;
+  bgColor?: string;
+  speed?: CustomSvgSpeed;
+  radius?: number;
+  options?: CustomQuizOption[];
+  slides?: CustomGallerySlide[];
+  bars?: CustomProgressBar[];
+  svgCode?: string;
+}
+
+export type InteractionCardData = EditableInteractionCard | CatalogCard | CustomInteractionCard;
 
 export const interactionExamples: EditableInteractionCard[] = [
   { kind: 'reveal', title: '这条封面提示词，还缺什么？', answer: '告诉模型读者是谁，以及要给标题留多少空间。' },
@@ -45,6 +83,37 @@ export function interactionMarkdown(card: InteractionCardData): string {
     if (card.imageA && card.imageB) {
       payload.imageA = card.imageA;
       payload.imageB = card.imageB;
+    }
+  } else if (card.kind === 'custom') {
+    payload.template = card.template;
+    payload.title = card.title.trim();
+    if (card.subtitle?.trim()) payload.subtitle = card.subtitle.trim();
+    if (card.ctaText?.trim()) payload.ctaText = card.ctaText.trim();
+    if (card.badgeText?.trim()) payload.badgeText = card.badgeText.trim();
+    if (card.accentColor?.trim()) payload.accentColor = card.accentColor.trim();
+    if (card.bgColor?.trim()) payload.bgColor = card.bgColor.trim();
+    if (card.speed && card.speed !== 'normal') payload.speed = card.speed;
+    if (typeof card.radius === 'number' && Number.isFinite(card.radius)) payload.radius = Math.max(0, Math.min(28, Math.round(card.radius)));
+    if (card.options?.length) {
+      payload.options = card.options.slice(0, 4).map((o) => ({ label: o.label.trim(), feedback: o.feedback.trim() }));
+    }
+    if (card.slides?.length) {
+      payload.slides = card.slides.slice(0, 4).map((s) => ({
+        label: s.label.trim(),
+        caption: s.caption.trim(),
+        ...(s.imageUrl?.trim() ? { imageUrl: s.imageUrl.trim() } : {}),
+      }));
+    }
+    if (card.bars?.length) {
+      payload.bars = card.bars.slice(0, 4).map((b) => ({
+        label: b.label.trim(),
+        value: Math.max(0, Math.min(100, Math.round(b.value))),
+        ...(b.unit?.trim() ? { unit: b.unit.trim() } : {}),
+      }));
+    }
+    if (card.template === 'ai' && card.svgCode?.trim()) {
+      const clean = sanitizeWechatSvg(card.svgCode);
+      if (clean) payload.svgCode = clean.svg;
     }
   } else {
     payload.id = card.id;
@@ -94,6 +163,106 @@ export function parseInteractionCard(source: string): InteractionCardData | null
         summary: readText('summary') || undefined,
         ...(texts ? { texts } : {}),
       };
+    }
+    if (kind === 'custom') {
+      const template = fields.template;
+      if (
+        template !== 'walker' &&
+        template !== 'follow' &&
+        template !== 'quiz' &&
+        template !== 'gallery' &&
+        template !== 'progress' &&
+        template !== 'marquee' &&
+        template !== 'ai'
+      ) {
+        return null;
+      }
+      if (!title) return null;
+      const safeHex = (key: string) => {
+        const val = readText(key, 24);
+        return /^#[0-9a-fA-F]{3,8}$/.test(val) ? val : undefined;
+      };
+      const speedVal = fields.speed;
+      const speed: CustomSvgSpeed | undefined = speedVal === 'slow' || speedVal === 'normal' || speedVal === 'fast' ? speedVal : undefined;
+      const radiusVal = typeof fields.radius === 'number' && Number.isFinite(fields.radius)
+        ? Math.max(0, Math.min(28, Math.round(fields.radius)))
+        : undefined;
+
+      const result: CustomInteractionCard = {
+        kind: 'custom',
+        template,
+        title,
+        ...(readText('subtitle', 240) ? { subtitle: readText('subtitle', 240) } : {}),
+        ...(readText('ctaText', 40) ? { ctaText: readText('ctaText', 40) } : {}),
+        ...(readText('badgeText', 8) ? { badgeText: readText('badgeText', 8) } : {}),
+        ...(safeHex('accentColor') ? { accentColor: safeHex('accentColor') } : {}),
+        ...(safeHex('bgColor') ? { bgColor: safeHex('bgColor') } : {}),
+        ...(speed ? { speed } : {}),
+        ...(radiusVal !== undefined ? { radius: radiusVal } : {}),
+      };
+
+      if (template === 'quiz' && Array.isArray(fields.options)) {
+        const options = fields.options
+          .slice(0, 4)
+          .map((item) => {
+            if (!item || typeof item !== 'object') return null;
+            const rec = item as Record<string, unknown>;
+            const label = typeof rec.label === 'string' ? rec.label.trim().slice(0, 60) : '';
+            const feedback = typeof rec.feedback === 'string' ? rec.feedback.trim().slice(0, 200) : '';
+            return label && feedback ? { label, feedback } : null;
+          })
+          .filter((item): item is CustomQuizOption => Boolean(item));
+        if (options.length >= 2) result.options = options;
+      }
+
+      if (template === 'gallery' && Array.isArray(fields.slides)) {
+        const imageSource = /^(?:https?:\/\/|data:image\/)/i;
+        const slides = fields.slides
+          .slice(0, 4)
+          .map((item) => {
+            if (!item || typeof item !== 'object') return null;
+            const rec = item as Record<string, unknown>;
+            const label = typeof rec.label === 'string' ? rec.label.trim().slice(0, 24) : '';
+            const caption = typeof rec.caption === 'string' ? rec.caption.trim().slice(0, 120) : '';
+            const rawUrl = typeof rec.imageUrl === 'string' ? rec.imageUrl.trim().slice(0, 600000) : '';
+            const safeUrl = rawUrl ? safeImageUrl(rawUrl) : '';
+            return label
+              ? {
+                  label,
+                  caption: caption || label,
+                  ...(safeUrl && imageSource.test(safeUrl) ? { imageUrl: safeUrl } : {}),
+                }
+              : null;
+          })
+          .filter((item): item is CustomGallerySlide => Boolean(item));
+        if (slides.length >= 2) result.slides = slides;
+      }
+
+      if (template === 'progress' && Array.isArray(fields.bars)) {
+        const bars = fields.bars
+          .slice(0, 4)
+          .map((item) => {
+            if (!item || typeof item !== 'object') return null;
+            const rec = item as Record<string, unknown>;
+            const label = typeof rec.label === 'string' ? rec.label.trim().slice(0, 40) : '';
+            const value = typeof rec.value === 'number' && Number.isFinite(rec.value)
+              ? Math.max(0, Math.min(100, Math.round(rec.value)))
+              : null;
+            const unit = typeof rec.unit === 'string' ? rec.unit.trim().slice(0, 12) : '';
+            return label && value !== null ? { label, value, ...(unit ? { unit } : {}) } : null;
+          })
+          .filter((item): item is CustomProgressBar => Boolean(item));
+        if (bars.length >= 1) result.bars = bars;
+      }
+
+      if (template === 'ai') {
+        const rawSvg = typeof fields.svgCode === 'string' ? fields.svgCode : '';
+        const clean = sanitizeWechatSvg(rawSvg);
+        if (!clean) return null;
+        result.svgCode = clean.svg;
+      }
+
+      return result;
     }
     if (!title) return null;
     if (kind === 'reveal') {

@@ -9,6 +9,7 @@ import {
 } from '../../core/interactionCards';
 import { cardFrame, cardPalette } from '../../features/interactions/appearance';
 import { CatalogInteractionCard } from '../../features/interactions/CatalogInteractionCard';
+import { CustomSvgCard } from '../../features/interactions/CustomSvgCard';
 import type { LayoutStyle } from '../../core/style';
 import type { Theme } from '../../core/theme';
 
@@ -35,6 +36,7 @@ export function InteractionCard(props: {
   interactive?: boolean;
 }) {
   if (props.card.kind === 'sample') return <CatalogInteractionCard {...props} card={props.card} />;
+  if (props.card.kind === 'custom') return <CustomSvgCard {...props} card={props.card} />;
   return <EditableCard {...props} card={props.card} />;
 }
 

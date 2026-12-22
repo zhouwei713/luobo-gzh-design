@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Copy } from 'lucide-react';
 import {
   DEFAULT_COMPARE_TAB_A,
   DEFAULT_COMPARE_TAB_B,
@@ -13,6 +14,9 @@ import type { Theme } from '../../core/theme';
 import { loadArtwork, type Artwork } from '../../features/interactions/artworkLoader';
 import { extractArtworkTextSlots } from '../../features/interactions/artworkText';
 import { cardForCatalogEntry, interactionCatalog, interactionKinds } from '../../features/interactions/catalog';
+import { AiSvgStudio } from '../../features/interactions/AiSvgStudio';
+import { CustomSvgStudio } from '../../features/interactions/CustomSvgStudio';
+import { InlineMagicWordStudio } from '../../features/interactions/InlineMagicWordStudio';
 import { InteractionCard } from '../typesetter/InteractionCard';
 
 const VALID_IMAGE_URL = /^(?:https?:\/\/|data:image\/)/i;
@@ -43,6 +47,9 @@ function normalizeDraftForRender(draft: InteractionCardData): InteractionCardDat
       ...(hasImages ? { imageA: safeA, imageB: safeB } : {}),
     };
   }
+  if (draft.kind === 'custom') {
+    return draft;
+  }
   const cleanedTexts = draft.texts
     ? Object.fromEntries(
         Object.entries(draft.texts)
@@ -67,6 +74,9 @@ export function InteractionGallery({ theme, layoutStyle, onClose, onInsert }: {
   onInsert: (markdown: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const presetPreviewRef = useRef<HTMLDivElement>(null);
+  const [galleryTab, setGalleryTab] = useState<'presets' | 'studio' | 'inline' | 'ai'>('presets');
+  const [copyNotice, setCopyNotice] = useState('');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(1);
   const entry = interactionCatalog[selected - 1];
@@ -134,6 +144,26 @@ export function InteractionGallery({ theme, layoutStyle, onClose, onInsert }: {
 
   const hasChanges = JSON.stringify(previewCard) !== JSON.stringify(baseCard);
 
+  const handleCopyPresetCode = async () => {
+    const host = presetPreviewRef.current;
+    if (!host) return;
+    const printTpl = host.querySelector<HTMLTemplateElement>('template[data-interaction-print]');
+    const svgEl = host.querySelector('svg');
+    const code = (printTpl?.innerHTML?.trim() || svgEl?.outerHTML || '').trim();
+    if (!code) {
+      setCopyNotice('当前卡片暂无可复制的 SVG 代码');
+      window.setTimeout(() => setCopyNotice(''), 2000);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopyNotice('已复制 SVG 代码到剪贴板');
+    } catch {
+      setCopyNotice('复制失败，请检查浏览器剪贴板权限');
+    }
+    window.setTimeout(() => setCopyNotice(''), 2200);
+  };
+
   const handleInsert = () => {
     if (validationError) return;
     const outputCard: InteractionCardData = draft.kind === 'sample'
@@ -153,13 +183,74 @@ export function InteractionGallery({ theme, layoutStyle, onClose, onInsert }: {
   return <dialog ref={dialog} data-ui-surface aria-labelledby="interaction-gallery-title"
     onCancel={event => { event.preventDefault(); onClose(); }}
     className="m-auto max-h-[calc(100dvh-2rem)] w-[940px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-[#fcfaf4] p-4 text-[#29483f] shadow-2xl backdrop:bg-black/40 sm:p-7">
-    <div className="mb-5 flex items-start justify-between gap-3">
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 id="interaction-gallery-title" className="text-xl font-semibold">互动卡片</h2>
-        <p className="mt-1 text-sm text-[#53685f]">60 种效果。可直接在下方修改文字并实时预览，再插到 Markdown 光标处。</p>
+        <h2 id="interaction-gallery-title" className="text-xl font-semibold">互动卡片 &amp; 动图 SVG</h2>
+        <p className="mt-1 text-sm text-[#53685f]">
+          {galleryTab === 'presets'
+            ? '60 种预设效果。可直接在下方修改文字并实时预览，再插到 Markdown 光标处。'
+            : galleryTab === 'studio'
+              ? '自由定制专属动态 SVG 与互动卡片，支持保存到「我的自制」并一键插入文章。'
+              : galleryTab === 'inline'
+                ? '在正文句子中嵌入「文字 ↔ 微动图」弹性 SVG 动效，支持内置 8 款与 Emoji / 徽章 / 自定义矢量。'
+                : '一句话让 AI 生成专属公众号 SMIL 动图或点击互动 SVG，自动消毒防冲突并支持对话微调。'}
+        </p>
       </div>
       <button type="button" aria-label="关闭互动卡片" onClick={onClose} className="rounded-md px-2 text-xl hover:bg-stone-100">×</button>
     </div>
+    <div className="mb-5 inline-flex flex-wrap rounded-xl border border-stone-200 bg-stone-100/80 p-1 text-sm" role="tablist" aria-label="互动卡片模式">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={galleryTab === 'presets'}
+        onClick={() => setGalleryTab('presets')}
+        className={`rounded-lg px-3.5 py-1.5 font-medium transition-colors ${
+          galleryTab === 'presets' ? 'bg-white text-[#0f766e] shadow-sm font-semibold' : 'text-stone-600 hover:text-stone-900'
+        }`}
+      >
+        预设卡片库（60）
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={galleryTab === 'studio'}
+        onClick={() => setGalleryTab('studio')}
+        className={`rounded-lg px-3.5 py-1.5 font-medium transition-colors ${
+          galleryTab === 'studio' ? 'bg-white text-[#0f766e] shadow-sm font-semibold' : 'text-stone-600 hover:text-stone-900'
+        }`}
+      >
+        ✦ 自定义工坊
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={galleryTab === 'inline'}
+        onClick={() => setGalleryTab('inline')}
+        className={`rounded-lg px-3.5 py-1.5 font-medium transition-colors ${
+          galleryTab === 'inline' ? 'bg-white text-[#0f766e] shadow-sm font-semibold' : 'text-stone-600 hover:text-stone-900'
+        }`}
+      >
+        ✨ 行内灵动词
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={galleryTab === 'ai'}
+        onClick={() => setGalleryTab('ai')}
+        className={`rounded-lg px-3.5 py-1.5 font-medium transition-colors ${
+          galleryTab === 'ai' ? 'bg-white text-[#0f766e] shadow-sm font-semibold' : 'text-stone-600 hover:text-stone-900'
+        }`}
+      >
+        🤖 AI 一句话生成 SVG
+      </button>
+    </div>
+    {galleryTab === 'studio' ? (
+      <CustomSvgStudio theme={theme} layoutStyle={layoutStyle} onInsert={onInsert} />
+    ) : galleryTab === 'inline' ? (
+      <InlineMagicWordStudio onInsert={onInsert} />
+    ) : galleryTab === 'ai' ? (
+      <AiSvgStudio theme={theme} layoutStyle={layoutStyle} onInsert={onInsert} />
+    ) : (
     <div className="grid gap-5 md:grid-cols-[250px_minmax(0,1fr)]">
       <div className="min-w-0">
         <input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label="搜索互动卡片"
@@ -183,7 +274,9 @@ export function InteractionGallery({ theme, layoutStyle, onClose, onInsert }: {
           <span className="text-xs text-[#53685f]">{interactionKinds[entry.kind]}</span>
         </div>
 
-        <InteractionCard key={selected} card={previewCard} theme={theme} layoutStyle={layoutStyle} />
+        <div ref={presetPreviewRef}>
+          <InteractionCard key={selected} card={previewCard} theme={theme} layoutStyle={layoutStyle} />
+        </div>
 
         <div data-interaction-config className="space-y-3 rounded-lg border border-stone-200 bg-white p-3 text-sm">
           <div className="flex items-center justify-between gap-2">
@@ -426,19 +519,30 @@ export function InteractionGallery({ theme, layoutStyle, onClose, onInsert }: {
           {validationError && <p role="alert" className="text-xs text-red-600">{validationError}</p>}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             disabled={Boolean(validationError)}
             onClick={handleInsert}
-            className="rounded-lg bg-[#376357] px-3 py-2 text-sm font-medium text-white hover:bg-[#29483f] disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg bg-[#0f766e] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#0d5e58] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {draft.kind === 'reveal' ? '插入揭晓卡' : draft.kind === 'compare' ? '插入 A/B 对照卡' : '插入这张卡片'}
           </button>
-          <span className="text-xs text-[#53685f]">插入后也可在 Markdown 中继续修改字段。</span>
+          <button
+            type="button"
+            disabled={Boolean(validationError)}
+            onClick={() => void handleCopyPresetCode()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:border-[#0f766e] hover:text-[#0f766e] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Copy size={14} /> 复制 SVG 代码
+          </button>
+          <span className="text-xs text-[#0f766e]">
+            {copyNotice || '插入后也可在 Markdown 中继续修改字段。'}
+          </span>
         </div>
       </div>
     </div>
+    )}
     <p className="mt-4 text-xs leading-relaxed text-[#53685f]">公众号交互需在草稿中试贴。网页长按、拖动等效果在公众号稿中使用点播分镜。</p>
   </dialog>;
 }
