@@ -5,6 +5,7 @@ import LoginView from './views/LoginView';
 import AccountView from './views/AccountView';
 import PlannedFeatureView from './views/PlannedFeatureView';
 import FeishuCallbackView from './views/FeishuCallbackView';
+import { RouteLoadingScreen } from './components/ui/RouteLoadingScreen';
 import {accountsEnabled,articlesEnabled,diagnosticsEnabled,feishuEnabled,phaseTwoEnabled} from './services/releaseScope';
 import {useDraftOwner,useTopicDraftOwner} from './services/useDraftOwner';
 import {readTopicDraft,topicDraftScope} from './services/topicDraft';
@@ -35,9 +36,9 @@ export default function App() {
       <Routes>
         <Route path="/" element={<TypesetterRoute owner={owner}/>} />
         {ResearchView && <>
-          <Route path="/discovery" element={<Suspense fallback={null}><ResearchView key={owner} mode="discovery" /></Suspense>} />
-          <Route path="/topics" element={<Suspense fallback={null}><ResearchView key={owner} mode="topics" /></Suspense>} />
-          <Route path="/topics/:id" element={<Suspense fallback={null}><ResearchView key={owner} mode="topics" /></Suspense>} />
+          <Route path="/discovery" element={<Suspense fallback={<RouteLoadingScreen title="正在打开爆文发现" />}><ResearchView key={owner} mode="discovery" /></Suspense>} />
+          <Route path="/topics" element={<Suspense fallback={<RouteLoadingScreen title="正在打开我的选题" />}><ResearchView key={owner} mode="topics" /></Suspense>} />
+          <Route path="/topics/:id" element={<Suspense fallback={<RouteLoadingScreen title="正在打开我的选题" />}><ResearchView key={owner} mode="topics" /></Suspense>} />
         </>}
         {!ResearchView && <>
           <Route path="/discovery" element={<PlannedFeatureView feature="discovery" />} />
@@ -47,14 +48,14 @@ export default function App() {
         <Route path="/login" element={accountsEnabled ? <LoginView /> : <PlannedFeatureView feature="account" />} />
         <Route path="/register" element={accountsEnabled ? <Navigate to="/login" replace /> : <PlannedFeatureView feature="account" />} />
         <Route path="/account" element={accountsEnabled ? <AccountView key={owner}/> : <PlannedFeatureView feature="account" />} />
-        <Route path="/articles" element={ArticlesView ? <Suspense fallback={null}><ArticlesView key={owner}/></Suspense> : <PlannedFeatureView feature="articles" />} />
-        <Route path="/admin" element={AdminView ? <Suspense fallback={null}><AdminView /></Suspense> : <Navigate to="/" replace />} />
+        <Route path="/articles" element={ArticlesView ? <Suspense fallback={<RouteLoadingScreen title="正在打开我的文章" />}><ArticlesView key={owner}/></Suspense> : <PlannedFeatureView feature="articles" />} />
+        <Route path="/admin" element={AdminView ? <Suspense fallback={<RouteLoadingScreen title="正在打开配置与诊断" />}><AdminView /></Suspense> : <Navigate to="/" replace />} />
         <Route path="/feishu/callback" element={feishuEnabled ? <FeishuCallbackView /> : <PlannedFeatureView feature="feishu" />} />
-        <Route path="/video-compare" element={<Suspense fallback={<p role="status">正在加载视频对比…</p>}><VideoCompareView /></Suspense>} />
-        <Route path="/poses" element={<Suspense fallback={<p role="status">正在加载姿势参考库…</p>}><PoseLibraryView /></Suspense>} />
-        <Route path="/huchuan" element={<Suspense fallback={<p role="status">正在加载跨端互传…</p>}><HuchuanView /></Suspense>} />
-        <Route path="/ai-sites" element={<Suspense fallback={<p role="status">正在加载 AI 网站…</p>}><AiSitesView /></Suspense>} />
-        <Route path="/relax" element={<Suspense fallback={<p role="status">正在加载轻松一刻…</p>}><RelaxView /></Suspense>} />
+        <Route path="/video-compare" element={<Suspense fallback={<RouteLoadingScreen title="正在打开视频对比" subtitle="准备视频预览与导出引擎…" />}><VideoCompareView /></Suspense>} />
+        <Route path="/poses" element={<Suspense fallback={<RouteLoadingScreen title="正在打开姿势参考库" subtitle="加载 3D 姿势模型与图库…" />}><PoseLibraryView /></Suspense>} />
+        <Route path="/huchuan" element={<Suspense fallback={<RouteLoadingScreen title="正在打开跨端互传" subtitle="连接传输通道中…" />}><HuchuanView /></Suspense>} />
+        <Route path="/ai-sites" element={<Suspense fallback={<RouteLoadingScreen title="正在打开 AI 网站" subtitle="整理精选 AI 导航资源…" />}><AiSitesView /></Suspense>} />
+        <Route path="/relax" element={<Suspense fallback={<RouteLoadingScreen title="正在打开轻松一刻" subtitle="准备小游戏大厅中…" />}><RelaxView /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>
