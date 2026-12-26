@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { ArrowLeftRight, ArrowRight, BookOpen, Bookmark, Check, CircleHelp, FileText, FolderOpen, LogOut, Maximize2, Menu, Minimize2, MonitorPlay, PenTool, Radar, ScanLine, Settings } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, BookOpen, Bookmark, Check, CircleHelp, Compass, FileText, FolderOpen, Gamepad2, LogOut, Maximize2, Menu, Minimize2, MonitorPlay, PenTool, Radar, ScanLine, Settings } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HeaderMenu } from '../ui/HeaderMenu';
 import {AccountEntry} from './AccountEntry';
@@ -100,6 +100,9 @@ export function WorkbenchShell({ children, toolbar, actions, userName, realAuth,
         <button className="wb-nav-item" onClick={onVideo}><MonitorPlay size={18} /><span>视频对比</span></button>
         <Link to="/poses" onClick={guard} className="wb-nav-item"><ScanLine size={18} /><span>姿势参考库</span></Link>
         <Link to="/huchuan" onClick={guard} className="wb-nav-item"><ArrowLeftRight size={18} /><span>跨端互传</span></Link>
+        <p className="wb-nav-label wb-nav-section">探索与休闲</p>
+        <Link to="/ai-sites" onClick={guard} className="wb-nav-item"><Compass size={18} /><span>AI 网站</span></Link>
+        <Link to="/relax" onClick={guard} className="wb-nav-item"><Gamepad2 size={18} /><span>轻松一刻</span></Link>
         <div className="wb-sidebar-bottom">
           <div className="wb-phase"><small>你的创作工作台</small><strong>{phaseTwoEnabled ? '灵感与文章，在一起。' : '专注写作，轻松排版。'}</strong><p>{phaseTwoEnabled ? <>发现值得研究的内容，<br />留下自己的观点与素材。</> : <>写好正文，调整样式，<br />复制到公众号。</>}</p><span className="wb-phase-line"></span><footer><span>{phaseTwoEnabled ? '发现 · 选题 · 排版' : '写作 · 排版 · 导出'}</span></footer></div>
           <button className="wb-nav-item" onClick={onSettings} aria-label="工作台设置"><Settings size={18} /><span>工作台设置</span></button>
@@ -112,6 +115,8 @@ export function WorkbenchShell({ children, toolbar, actions, userName, realAuth,
           { key: 'video', label: '视频对比', icon: <MonitorPlay size={15} className="mr-2" />, onSelect: onVideo },
           { key: 'poses', label: '姿势参考库', icon: <ScanLine size={15} className="mr-2" />, onSelect: () => go('/poses') },
           { key: 'huchuan', label: '跨端互传', icon: <ArrowLeftRight size={15} className="mr-2" />, onSelect: () => go('/huchuan') },
+          { key: 'ai-sites', label: 'AI 网站', icon: <Compass size={15} className="mr-2" />, onSelect: () => go('/ai-sites') },
+          { key: 'relax', label: '轻松一刻', icon: <Gamepad2 size={15} className="mr-2" />, onSelect: () => go('/relax') },
           ...(diagnosticsEnabled ? [{ key: 'console', label: '配置与诊断', icon: <Settings size={15} className="mr-2" />, onSelect: onConsole }] : []),
           { key: 'typesetter', label: '文章排版', icon: <FileText size={15} className="mr-2" />, onSelect: () => go('/') },
           { key: 'articles', label: articlesEnabled?'我的文章':'我的文章 · 后续实现', icon: <FolderOpen size={15} className="mr-2" />, onSelect: () => go('/articles') },

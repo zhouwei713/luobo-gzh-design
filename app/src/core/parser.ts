@@ -6,6 +6,7 @@ import type { EmphasisConfig } from './emphasis';
 import {sanitizeArticleHtml,safeImageUrl} from './safeHtml.ts';
 import { expandInlineMagicTokens } from './inlineMagicSvg.ts';
 import { parseInteractionCard } from './interactionCards.ts';
+import { sanitizeWechatSvg } from './wechatSvgSanitizer.ts';
 
 const md = new MarkdownIt({
   html: true,
@@ -410,6 +411,76 @@ function parseCustomComponent(content: string, env: ParserEnv): BlockComponent |
   };
 }
 
+/**
+ * Converts standalone raw `<svg ...>...</svg>` blocks pasted directly into Markdown
+ * (even with blank lines or 4-space indentation inside) into sanitized `wechat-interaction`
+ * blocks so they render live in preview and copy cleanly to WeChat MP.
+ * Skips anything inside fenced code blocks so code tutorials remain untouched.
+ */
+function normalizeRawSvgBlocks(markdown: string): string {
+  if (!/<svg\b/i.test(markdown)) return markdown;
+  const lines = markdown.split(/\r?\n/);
+  const out: string[] = [];
+  let fenceChar = '';
+  let fenceLen = 0;
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    // Track fenced code blocks (``` or ~~~)
+    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      const marker = fenceMatch[1];
+      if (!fenceChar) {
+        fenceChar = marker[0];
+        fenceLen = marker.length;
+      } else if (marker[0] === fenceChar && marker.length >= fenceLen && trimmed === marker) {
+        fenceChar = '';
+        fenceLen = 0;
+      }
+      out.push(line);
+      i += 1;
+      continue;
+    }
+
+    if (!fenceChar && /^<svg\b/i.test(trimmed)) {
+      const svgLines: string[] = [line];
+      let closed = /<\/svg>/i.test(line);
+      let j = i + 1;
+      while (!closed && j < lines.length) {
+        svgLines.push(lines[j]);
+        if (/<\/svg>/i.test(lines[j])) {
+          closed = true;
+          break;
+        }
+        j += 1;
+      }
+      if (closed) {
+        const rawBlock = svgLines.join('\n');
+        const clean = sanitizeWechatSvg(rawBlock);
+        if (clean) {
+          const payload = JSON.stringify({
+            kind: 'custom',
+            template: 'ai',
+            title: '自定义 SVG',
+            svgCode: clean.svg,
+          });
+          out.push('', '~~~wechat-interaction', payload, '~~~', '');
+          i = j + 1;
+          continue;
+        }
+      }
+    }
+
+    out.push(line);
+    i += 1;
+  }
+
+  return out.join('\n');
+}
+
 export const parseMarkdownToJSON = (
   markdown: string,
   theme?: Theme,
@@ -417,7 +488,7 @@ export const parseMarkdownToJSON = (
   emphasis?: EmphasisConfig,
 ): BlockComponent[] => {
   const env = { theme, layoutStyle, emphasis };
-  const tokens = md.parse(markdown, env);
+  const tokens = md.parse(normalizeRawSvgBlocks(markdown), env);
   const components: BlockComponent[] = [];
   
   // We'll process the flat token array into our Component structure

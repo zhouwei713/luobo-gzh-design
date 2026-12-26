@@ -8,6 +8,7 @@ import { IllustrationQueue } from './queue.mjs';
 import { createHtmlRenderer } from './browser.mjs';
 import { router, runIllustrationWorkflow } from './dist/backend.mjs';
 import { createArticles } from './articles/routes.mjs';
+import { createUserAssets } from './assets/routes.mjs';
 import { createHuchuan } from './huchuan/routes.mjs';
 import { createAuthMail } from './auth-mail.mjs';
 import { initializeCredentialVault } from './credential-vault.mjs';
@@ -39,6 +40,7 @@ export async function createApplication({ dataDir, staticDir, publicUrl, config 
   const phaseTwoEnabled = config.NODE_ENV !== 'production' && config.ENABLE_PHASE2 === '1';
   const discovery = phaseTwoEnabled ? await (await import('./discovery/routes.mjs')).createDiscovery(db, env, config, redfoxFetch) : null;
   const articles = createArticles(db, env);
+  const userAssets = createUserAssets(db, env);
   const huchuan = createHuchuan(db, { dataDir, config });
   const authMail = createAuthMail(db, env, config, { sendMail, fetch: mailFetch });
   const root = resolve(staticDir);
@@ -102,6 +104,7 @@ export async function createApplication({ dataDir, staticDir, publicUrl, config 
         && (!req.headers['sec-fetch-site'] || ['same-origin', 'none'].includes(req.headers['sec-fetch-site']));
       const response = await authMail.fetch(request, req => router.fetch(req, env))
         ?? await articles.fetch(request)
+        ?? await userAssets.fetch(request)
         ?? await huchuan.fetch(request)
         ?? await discovery?.fetch(request, { localDebug })
         ?? await router.fetch(request, env);

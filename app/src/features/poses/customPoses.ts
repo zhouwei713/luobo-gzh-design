@@ -1,4 +1,5 @@
 import { views, type CatalogRig, type Pose, type PoseView } from './catalog';
+import { deleteCloudAsset, syncCloudAssets, upsertCloudAsset } from '../../services/userAssetsSync';
 
 export interface CustomPoseRecord {
   id: string;
@@ -56,13 +57,49 @@ export function upsertCustomPose(record: CustomPoseRecord): { list: CustomPoseRe
     ? [record, ...existing.filter((_, i) => i !== idx)]
     : [record, ...existing];
   const ok = persistCustomPoses(next);
+  if (ok) {
+    void upsertCloudAsset('custom_pose', {
+      id: record.id,
+      name: record.name,
+      payload: record,
+      updatedAt: new Date(record.updatedAt || Date.now()).toISOString(),
+    });
+  }
   return { list: ok ? next : existing, ok };
 }
 
 export function removeCustomPose(id: string): CustomPoseRecord[] {
   const next = loadCustomPoses().filter(item => item.id !== id);
   persistCustomPoses(next);
+  void deleteCloudAsset('custom_pose', id);
   return next;
+}
+
+export async function syncCustomPosesWithCloud(): Promise<CustomPoseRecord[] | null> {
+  const local = loadCustomPoses();
+  const merged = await syncCloudAssets<CustomPoseRecord>(
+    'custom_pose',
+    local.map((item) => ({
+      id: item.id,
+      name: item.name,
+      payload: item,
+      updatedAt: new Date(item.updatedAt || Date.now()).toISOString(),
+    })),
+  );
+  if (!merged) return null;
+  const records: CustomPoseRecord[] = merged
+    .map((item) => item.payload)
+    .filter(
+      (item): item is CustomPoseRecord =>
+        Boolean(item) &&
+        typeof item.id === 'string' &&
+        typeof item.name === 'string' &&
+        typeof item.view === 'string' &&
+        Boolean(item.rig) &&
+        Array.isArray(item.rig.figures),
+    );
+  persistCustomPoses(records);
+  return records;
 }
 
 export function customRecordToPose(rec: CustomPoseRecord, orderIndex = 0): Pose {

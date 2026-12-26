@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { BookmarkPlus, Copy, Plus, RotateCcw, Sparkles, Trash2, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { BookmarkPlus, Cloud, Copy, Plus, RotateCcw, Sparkles, Trash2, Upload } from 'lucide-react';
 import {
   interactionMarkdown,
   type CustomInteractionCard,
@@ -15,8 +15,10 @@ import {
   deleteCustomCardRecord,
   loadSavedCustomCards,
   saveCustomCardRecord,
+  syncCustomCardsWithCloud,
   type SavedCustomCardRecord,
 } from './customCards';
+import { isCloudAssetSyncAvailable } from '../../services/userAssetsSync';
 
 const ACCENT_SWATCHES = ['#0f766e', '#1d5fa7', '#c2410c', '#7c3aed', '#be123c', '#1a1917'];
 const BG_SWATCHES = [
@@ -54,9 +56,20 @@ export function CustomSvgStudio({
   const [card, setCard] = useState<CustomInteractionCard>(() => defaultCardForTemplate('walker'));
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [savedList, setSavedList] = useState<SavedCustomCardRecord[]>(() => loadSavedCustomCards());
+  const [cloudSynced, setCloudSynced] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
   const [statusMsg, setStatusMsg] = useState('');
   const previewHostRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    void syncCustomCardsWithCloud().then((merged) => {
+      if (!active || !merged) return;
+      setSavedList(merged);
+      setCloudSynced(true);
+    });
+    return () => { active = false; };
+  }, []);
 
   const showStatus = (msg: string) => {
     setStatusMsg(msg);
@@ -156,6 +169,9 @@ export function CustomSvgStudio({
         <div className="rounded-xl border border-stone-200 bg-white/80 p-2.5">
           <div className="flex items-center justify-between px-2 pb-1.5">
             <p className="text-xs font-semibold text-stone-500">我的自制（{savedList.length}）</p>
+            <span className="inline-flex items-center gap-1 text-[10px] text-[#0f766e]">
+              {cloudSynced || isCloudAssetSyncAvailable() ? <><Cloud size={11} /> 云同步</> : '本机'}
+            </span>
           </div>
           {savedList.length === 0 ? (
             <p className="px-2 py-3 text-xs text-stone-400">配置好卡片后点「保存到我的自制」，下次写文章可直接复用。</p>

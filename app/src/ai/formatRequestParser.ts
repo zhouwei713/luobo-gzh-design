@@ -9,6 +9,7 @@ const KEY_PATTERNS: [FormatPreferenceKey, RegExp][] = [
   ['headings', /小标题|标题|层级|分节|章节/],
   ['quotes', /引用|金句/],
   ['cards', /卡片|总结框|摘要框|SummaryCard|InfoCard/i],
+  ['svg', /svg|动图|灵动词|动态效果|动画/i],
 ];
 
 const LESS_PATTERN = /不要|不用|不加|别加|别用|别|去掉|取消|无需|不需要|少|克制|减少|简洁|沿用|保持原/;

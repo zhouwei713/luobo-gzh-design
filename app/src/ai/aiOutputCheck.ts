@@ -28,6 +28,8 @@ export function stripOuterCodeFence(text: string): string {
  */
 export function toContentChars(markdown: string): string {
   return markdown
+    .replace(/(?:```|~~~)wechat-interaction\s*\n[\s\S]*?\n(?:```|~~~)/gi, '')
+    .replace(/::magic\[([^\]]*)\]\{[^}]*\}/g, '$1')
     .replace(/<\/?(SummaryCard|InfoCard|ScrollCard|LongImageCard|CoverCard|TocCard|AuthorCard)\b[^>]*>/gi, '')
     .replace(/<[^>]+>/g, '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')

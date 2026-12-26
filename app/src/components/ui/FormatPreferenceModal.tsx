@@ -51,6 +51,11 @@ const PREFERENCE_META: Record<FormatPreferenceKey, {
     hint: 'SummaryCard、InfoCard',
     options: { default: '默认', more: '多一点', less: '不加' },
   },
+  svg: {
+    label: '动态 SVG 点缀',
+    hint: '行内灵动词与轻量动图卡（克制使用）',
+    options: { default: '克制', more: '丰富一点', less: '不加' },
+  },
 };
 
 const LEVEL_ORDER: FormatPreferenceLevel[] = ['default', 'more', 'less'];

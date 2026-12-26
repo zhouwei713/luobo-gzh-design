@@ -10,6 +10,7 @@ export interface FormatPreferences {
   headings: FormatPreferenceLevel;
   quotes: FormatPreferenceLevel;
   cards: FormatPreferenceLevel;
+  svg: FormatPreferenceLevel;
 }
 
 export type FormatPreferenceKey = keyof FormatPreferences;
@@ -20,9 +21,10 @@ export const DEFAULT_FORMAT_PREFERENCES: FormatPreferences = {
   headings: 'default',
   quotes: 'default',
   cards: 'default',
+  svg: 'default',
 };
 
-export const FORMAT_PREFERENCE_KEYS: FormatPreferenceKey[] = ['divider', 'emphasis', 'headings', 'quotes', 'cards'];
+export const FORMAT_PREFERENCE_KEYS: FormatPreferenceKey[] = ['divider', 'emphasis', 'headings', 'quotes', 'cards', 'svg'];
 
 const LEVELS: FormatPreferenceLevel[] = ['default', 'more', 'less'];
 
@@ -46,6 +48,10 @@ const PREFERENCE_RULES: Record<FormatPreferenceKey, Record<'more' | 'less', stri
   cards: {
     more: '可以多用卡片：每个主要章节末尾可以加一个 InfoCard 提炼该章要点，文末加一个 SummaryCard。卡片内容仍然只能概括原文。',
     less: '不要使用 SummaryCard 和 InfoCard；ScrollCard 和 LongImageCard 只在原文确实有超长内容时使用。',
+  },
+  svg: {
+    more: '可以适当多用动态 SVG 点缀：全文用 2 到 4 处行内灵动词 ::magic[原文词]{icon=...}（分散在不同段落，不连续堆砌），并可配 1 到 2 张轻量动态卡片（如核心金句用 marquee、明确百分比对比用 progress，文末可加 1 张 follow 引导关注条）。',
+    less: '全文不要新增任何动态 SVG（不要使用 ::magic[...] 标记，也不要插入 wechat-interaction 动态卡片）。',
   },
 };
 

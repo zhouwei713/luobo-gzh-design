@@ -10,9 +10,11 @@ import {
   FileText,
   ImageDown,
   ImagePlus,
+  Link2,
   MessageSquareQuote,
   Share2,
   Undo2,
+  Unlink2,
   Wand2,
 } from 'lucide-react';
 
@@ -323,6 +325,21 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
     ink: activeLayoutStyle.id === 'dark' ? '#E2E8F0' : '#1F2937',
     accent: activeTheme.primary,
     soft: activeEmphasis.color,
+  };
+
+  const [scrollSyncEnabled, setScrollSyncEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('gzh_scroll_sync') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const toggleScrollSync = () => {
+    setScrollSyncEnabled((prev) => {
+      const next = !prev;
+      try { localStorage.setItem('gzh_scroll_sync', next ? '1' : '0'); } catch { /* ignore */ }
+      return next;
+    });
   };
 
   const editorRef = useRef<HTMLTextAreaElement>(null);
@@ -637,6 +654,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
   }, []);
 
   const handleEditorScroll = () => {
+    if (!scrollSyncEnabled) return;
     // rAF 节流：一次滚动事件帧内只同步一次预览滚动位置
     if (scrollSyncRafRef.current !== null) return;
 
@@ -664,6 +682,7 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
   };
 
   const handlePreviewScroll = () => {
+    if (!scrollSyncEnabled) return;
     if (isSyncingRight.current) {
       isSyncingRight.current = false;
       return;
@@ -1489,6 +1508,20 @@ function TypesetterView({draftOwner,accountOwner,topicDraft}:{draftOwner:string;
                     themeColor={activeTheme.primary}
                     onChange={setActiveComponentStyle}
                   />
+                  <button
+                    type="button"
+                    onClick={toggleScrollSync}
+                    aria-pressed={scrollSyncEnabled}
+                    title={scrollSyncEnabled ? '当前：左右联动滚动（点击关闭）' : '当前：左右独立滚动（点击开启联动）'}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      scrollSyncEnabled
+                        ? 'border-[#0f766e]/30 bg-[#0f766e]/10 text-[#0f766e]'
+                        : 'border-stone-200 bg-white text-stone-500 hover:text-stone-700'
+                    }`}
+                  >
+                    {scrollSyncEnabled ? <Link2 size={12} /> : <Unlink2 size={12} />}
+                    <span>{scrollSyncEnabled ? '联动' : '独立'}</span>
+                  </button>
                 </>
               )}
               {previewTab !== 'xThread' && (

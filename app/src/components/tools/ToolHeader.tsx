@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowLeftRight, MonitorPlay, ScanLine } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Compass, Gamepad2, MonitorPlay, ScanLine } from 'lucide-react';
 import './toolHeader.css';
 
-export type ActiveToolId = 'video' | 'poses' | 'huchuan';
+export type ActiveToolId = 'video' | 'poses' | 'huchuan' | 'ai-sites' | 'relax';
 
 interface ToolHeaderProps {
   activeTool: ActiveToolId;
@@ -16,7 +16,16 @@ const TOOL_TABS: Array<{ id: ActiveToolId; to: string; label: string; icon: Reac
   { id: 'huchuan', to: '/huchuan', label: '跨端互传', icon: <ArrowLeftRight size={14} /> },
 ];
 
+const EXPLORE_TABS: Array<{ id: ActiveToolId; to: string; label: string; icon: ReactNode }> = [
+  { id: 'ai-sites', to: '/ai-sites', label: 'AI 网站', icon: <Compass size={14} /> },
+  { id: 'relax', to: '/relax', label: '轻松一刻', icon: <Gamepad2 size={14} /> },
+];
+
 export function ToolHeader({ activeTool, actions }: ToolHeaderProps) {
+  const isExplore = activeTool === 'ai-sites' || activeTool === 'relax';
+  const tabs = isExplore ? EXPLORE_TABS : TOOL_TABS;
+  const sectionLabel = isExplore ? '探索与休闲' : '更多工具';
+
   return (
     <header className="tool-header">
       <div className="tool-header-inner">
@@ -26,11 +35,11 @@ export function ToolHeader({ activeTool, actions }: ToolHeaderProps) {
             <span>工作台</span>
           </Link>
           <span className="tool-header-divider" aria-hidden="true" />
-          <span className="tool-header-section">更多工具</span>
+          <span className="tool-header-section">{sectionLabel}</span>
         </div>
 
-        <nav className="tool-header-nav" aria-label="更多工具切换">
-          {TOOL_TABS.map((tab) => {
+        <nav className="tool-header-nav" aria-label={`${sectionLabel}切换`}>
+          {tabs.map((tab) => {
             const isActive = tab.id === activeTool;
             return (
               <Link

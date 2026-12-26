@@ -36,6 +36,7 @@ import {
   customRecordToPose,
   loadCustomPoses,
   removeCustomPose,
+  syncCustomPosesWithCloud,
   type CustomPoseRecord,
 } from './customPoses';
 import type { BoneMap, BoneShortName } from './poseRig';
@@ -581,6 +582,14 @@ export default function PoseLibraryView() {
   const [page, setPage] = useState(1);
   const [favorites, setFavorites] = useState<string[]>(() => loadFavorites());
   const [customRecords, setCustomRecords] = useState<CustomPoseRecord[]>(() => loadCustomPoses());
+
+  useEffect(() => {
+    let active = true;
+    void syncCustomPosesWithCloud().then((merged) => {
+      if (active && merged) setCustomRecords(merged);
+    });
+    return () => { active = false; };
+  }, []);
   const customPoses = useMemo(
     () => customRecords.map((rec, i) => customRecordToPose(rec, i)),
     [customRecords],

@@ -1,4 +1,5 @@
 import type { CustomInteractionCard, CustomSvgTemplate } from '../../core/interactionCards';
+import { deleteCloudAsset, syncCloudAssets, upsertCloudAsset } from '../../services/userAssetsSync';
 
 export interface SavedCustomCardRecord {
   id: string;
@@ -162,11 +163,46 @@ export function saveCustomCardRecord(record: Omit<SavedCustomCardRecord, 'id' | 
   const filtered = list.filter((item) => item.id !== id);
   const next = [nextItem, ...filtered].slice(0, MAX_SAVED_CARDS);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  void upsertCloudAsset('custom_card', {
+    id: nextItem.id,
+    name: nextItem.name,
+    payload: nextItem.card,
+    updatedAt: nextItem.updatedAt,
+  });
   return next;
 }
 
 export function deleteCustomCardRecord(id: string): SavedCustomCardRecord[] {
   const next = loadSavedCustomCards().filter((item) => item.id !== id);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  void deleteCloudAsset('custom_card', id);
   return next;
+}
+
+export async function syncCustomCardsWithCloud(): Promise<SavedCustomCardRecord[] | null> {
+  const local = loadSavedCustomCards();
+  const merged = await syncCloudAssets<CustomInteractionCard>(
+    'custom_card',
+    local.map((item) => ({
+      id: item.id,
+      name: item.name,
+      payload: item.card,
+      updatedAt: item.updatedAt,
+    })),
+  );
+  if (!merged) return null;
+  const records: SavedCustomCardRecord[] = merged
+    .filter((item) => item.payload && item.payload.kind === 'custom')
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      updatedAt: item.updatedAt,
+      card: item.payload,
+    }));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    /* ignore storage quota errors */
+  }
+  return records;
 }

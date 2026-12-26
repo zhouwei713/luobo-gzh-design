@@ -12,6 +12,8 @@ import {readTopicDraft,topicDraftScope} from './services/topicDraft';
 const VideoCompareView = lazy(() => import('./views/VideoCompareView'));
 const PoseLibraryView = lazy(() => import('./features/poses/PoseLibraryView'));
 const HuchuanView = lazy(() => import('./features/huchuan/HuchuanView'));
+const AiSitesView = lazy(() => import('./features/aiSites/AiSitesView'));
+const RelaxView = lazy(() => import('./features/relax/RelaxView'));
 const ResearchView = phaseTwoEnabled ? lazy(() => import('./features/discovery/ResearchView')) : null;
 const ArticlesView = articlesEnabled ? lazy(() => import('./features/articles/ArticlesView')) : null;
 const AdminView = diagnosticsEnabled ? lazy(() => import('./views/AdminView')) : null;
@@ -51,6 +53,8 @@ export default function App() {
         <Route path="/video-compare" element={<Suspense fallback={<p role="status">正在加载视频对比…</p>}><VideoCompareView /></Suspense>} />
         <Route path="/poses" element={<Suspense fallback={<p role="status">正在加载姿势参考库…</p>}><PoseLibraryView /></Suspense>} />
         <Route path="/huchuan" element={<Suspense fallback={<p role="status">正在加载跨端互传…</p>}><HuchuanView /></Suspense>} />
+        <Route path="/ai-sites" element={<Suspense fallback={<p role="status">正在加载 AI 网站…</p>}><AiSitesView /></Suspense>} />
+        <Route path="/relax" element={<Suspense fallback={<p role="status">正在加载轻松一刻…</p>}><RelaxView /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>

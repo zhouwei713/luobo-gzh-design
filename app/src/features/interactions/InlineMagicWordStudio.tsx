@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { BookmarkPlus, Copy, Sparkles, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { BookmarkPlus, Cloud, Copy, Sparkles, Trash2 } from 'lucide-react';
 import {
   buildInlineMagicSvg,
   formatInlineMagicSyntax,
@@ -15,8 +15,10 @@ import {
   deleteMagicWordRecord,
   loadSavedMagicWords,
   saveMagicWordRecord,
+  syncMagicWordsWithCloud,
   type SavedMagicWordRecord,
 } from './customMagicWords';
+import { isCloudAssetSyncAvailable } from '../../services/userAssetsSync';
 
 type SideBMode = 'builtin' | 'emoji' | 'badge' | 'custom';
 
@@ -41,8 +43,19 @@ export function InlineMagicWordStudio({
   const [motion, setMotion] = useState<InlineMagicMotion>('pop');
 
   const [savedList, setSavedList] = useState<SavedMagicWordRecord[]>(() => loadSavedMagicWords());
+  const [cloudSynced, setCloudSynced] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void syncMagicWordsWithCloud().then((merged) => {
+      if (!active || !merged) return;
+      setSavedList(merged);
+      setCloudSynced(true);
+    });
+    return () => { active = false; };
+  }, []);
 
   const showStatus = (msg: string) => {
     setStatusMsg(msg);
@@ -391,7 +404,12 @@ export function InlineMagicWordStudio({
       {/* Saved Custom Magic Words Shelf */}
       {savedList.length > 0 && (
         <div className="rounded-xl border border-stone-200 bg-white/80 p-3">
-          <p className="mb-2 text-xs font-semibold text-stone-600">我的灵动词（{savedList.length}）</p>
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-xs font-semibold text-stone-600">我的灵动词（{savedList.length}）</p>
+            <span className="inline-flex items-center gap-1 text-[10px] text-[#0f766e]">
+              {cloudSynced || isCloudAssetSyncAvailable() ? <><Cloud size={11} /> 已开启云同步</> : '本机保存（登录后可云同步）'}
+            </span>
+          </div>
           <div className="flex flex-wrap gap-2">
             {savedList.map((rec) => (
               <div
